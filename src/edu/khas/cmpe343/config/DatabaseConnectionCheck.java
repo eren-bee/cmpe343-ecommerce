@@ -14,13 +14,13 @@ public class DatabaseConnectionCheck {
     public static void main(String[] args) {
         Console console = System.console();
         if (console == null) {
-            System.err.println("Bu testi PowerShell terminalinden çalıştır.");
+            System.err.println("Please run this test from a PowerShell terminal.");
             return;
         }
 
-        char[] password = console.readPassword("MySQL myuser parolası: ");
+        char[] password = console.readPassword("MySQL myuser password: ");
         if (password == null || password.length == 0) {
-            System.err.println("Parola girilmedi.");
+            System.err.println("No password entered.");
             return;
         }
 
@@ -28,10 +28,10 @@ public class DatabaseConnectionCheck {
              var statement = connection.prepareStatement("SELECT 1");
              var result = statement.executeQuery()) {
             if (result.next()) {
-                System.out.println("Java-MySQL bağlantısı başarılı. Sonuç: " + result.getInt(1));
+                System.out.println("Java-MySQL connection successful. Result: " + result.getInt(1));
             }
         } catch (SQLException error) {
-            System.err.println("MySQL bağlantı hatası: " + error.getMessage());
+            System.err.println("MySQL connection error: " + error.getMessage());
         } finally {
             Arrays.fill(password, '\0');
         }
