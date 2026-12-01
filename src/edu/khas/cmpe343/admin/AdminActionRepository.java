@@ -83,4 +83,72 @@ public class AdminActionRepository {
             return true;
         }
     }
+
+    public List<AdminActionLog> findAllActions() throws SQLException {
+        List<AdminActionLog> logs = new ArrayList<>();
+        String sql = "SELECT id, admin_id, target_user_id, action_type, previous_role, previous_status, is_undone, created_at " +
+                "FROM admin_actions ORDER BY id DESC";
+
+        try (Connection conn = DatabaseConnection.open(dbPassword);
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                logs.add(new AdminActionLog(
+                        rs.getInt("id"),
+                        rs.getInt("admin_id"),
+                        rs.getInt("target_user_id"),
+                        rs.getString("action_type"),
+                        rs.getString("previous_role"),
+                        rs.getString("previous_status"),
+                        rs.getBoolean("is_undone"),
+                        rs.getTimestamp("created_at")
+                ));
+            }
+        }
+        return logs;
+    }
+
+    public boolean undoLastAction() throws SQLException {
+        String findLastSql = "SELECT id, target_user_id, previous_role, previous_status " +
+                "FROM admin_actions WHERE is_undone = FALSE ORDER BY id DESC LIMIT 1";
+        String revertUserSql = "UPDATE users SET role = ?, seller_status = ? WHERE id = ?";
+        String markUndoneSql = "UPDATE admin_actions SET is_undone = TRUE WHERE id = ?";
+
+        try (Connection conn = DatabaseConnection.open(dbPassword)) {
+            conn.setAutoCommit(false);
+
+            int actionId;
+            int targetUserId;
+            String prevRole;
+            String prevStatus;
+
+            try (PreparedStatement findPs = conn.prepareStatement(findLastSql);
+                 ResultSet rs = findPs.executeQuery()) {
+                if (!rs.next()) {
+                    conn.rollback();
+                    return false;
+                }
+                actionId = rs.getInt("id");
+                targetUserId = rs.getInt("target_user_id");
+                prevRole = rs.getString("previous_role");
+                prevStatus = rs.getString("previous_status");
+            }
+
+            try (PreparedStatement revertPs = conn.prepareStatement(revertUserSql)) {
+                revertPs.setString(1, prevRole);
+                revertPs.setString(2, prevStatus);
+                revertPs.setInt(3, targetUserId);
+                revertPs.executeUpdate();
+            }
+
+            try (PreparedStatement markPs = conn.prepareStatement(markUndoneSql)) {
+                markPs.setInt(1, actionId);
+                markPs.executeUpdate();
+            }
+
+            conn.commit();
+            return true;
+        }
+    }
 }

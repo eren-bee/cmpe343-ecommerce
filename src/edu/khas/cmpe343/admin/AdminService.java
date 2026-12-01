@@ -21,4 +21,12 @@ public class AdminService {
     public boolean rejectSeller(int adminId, int targetUserId) throws SQLException {
         return repository.processSellerApplication(adminId, targetUserId, false);
     }
+
+    public List<AdminActionLog> getActionHistory() throws SQLException {
+        return repository.findAllActions();
+    }
+
+    public boolean undoLastAction() throws SQLException {
+        return repository.undoLastAction();
+    }
 }
