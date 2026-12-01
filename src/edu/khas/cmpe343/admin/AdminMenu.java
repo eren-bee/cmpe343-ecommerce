@@ -1,16 +1,20 @@
 package edu.khas.cmpe343.admin;
 
+import edu.khas.cmpe343.report.ReportMenu;
+
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Scanner;
 
 public class AdminMenu {
     private final AdminService adminService;
+    private final ReportMenu reportMenu;
     private final Scanner scanner;
     private final int currentAdminId;
 
     public AdminMenu(int currentAdminId, String dbPassword, Scanner scanner) {
         this.adminService = new AdminService(dbPassword);
+        this.reportMenu = new ReportMenu(dbPassword);
         this.scanner = scanner;
         this.currentAdminId = currentAdminId;
     }
@@ -21,6 +25,7 @@ public class AdminMenu {
             System.out.println("1. Review Pending Seller Applications");
             System.out.println("2. View Admin Action History");
             System.out.println("3. Undo Last Admin Action");
+            System.out.println("4. View System Reports");
             System.out.println("0. Exit");
             System.out.print("Choice: ");
 
@@ -35,6 +40,8 @@ public class AdminMenu {
                 handleActionHistory();
             } else if (choice.equals("3")) {
                 handleUndoLastAction();
+            } else if (choice.equals("4")) {
+                reportMenu.show();
             } else {
                 System.out.println("Invalid choice. Try again.");
             }
