@@ -1,4 +1,4 @@
-USE cmpe343_ecommerce;
+USE cmpe343;
 
 CREATE TABLE IF NOT EXISTS admin_actions (
                                              id INT AUTO_INCREMENT PRIMARY KEY,
