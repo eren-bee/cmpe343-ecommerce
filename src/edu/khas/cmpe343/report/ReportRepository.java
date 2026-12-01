@@ -7,13 +7,29 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+/**
+ * Repository class responsible for querying aggregated system statistics
+ * from the MySQL database for administrative reporting.
+ */
 public class ReportRepository {
     private final String dbPassword;
 
+    /**
+     * Constructs a ReportRepository with the specified database password.
+     *
+     * @param dbPassword the MySQL database password
+     */
     public ReportRepository(String dbPassword) {
         this.dbPassword = dbPassword;
     }
 
+    /**
+     * Aggregates user role counts, seller application statuses, and administrative action
+     * statistics from the database into a single SystemReport object.
+     *
+     * @return a SystemReport containing the latest system-wide metrics
+     * @throws SQLException if a database access error occurs
+     */
     public SystemReport fetchSystemReport() throws SQLException {
         String userStatsSql =
                 "SELECT " +
