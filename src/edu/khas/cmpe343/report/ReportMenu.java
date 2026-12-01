@@ -2,13 +2,25 @@ package edu.khas.cmpe343.report;
 
 import java.sql.SQLException;
 
+/**
+ * Console-based view responsible for displaying system-wide reports
+ * including user distributions, seller application statuses, and administrative activity.
+ */
 public class ReportMenu {
     private final ReportService reportService;
 
+    /**
+     * Constructs a ReportMenu connected to the database via ReportService.
+     *
+     * @param dbPassword the MySQL database password
+     */
     public ReportMenu(String dbPassword) {
         this.reportService = new ReportService(dbPassword);
     }
 
+    /**
+     * Fetches the latest system statistics and prints a formatted summary to the console.
+     */
     public void show() {
         try {
             SystemReport r = reportService.generateSystemReport();
