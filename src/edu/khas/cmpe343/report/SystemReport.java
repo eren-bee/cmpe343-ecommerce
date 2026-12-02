@@ -48,57 +48,101 @@ public class SystemReport {
         this.undoneActions = undoneActions;
     }
 
-    /** @return total number of registered users */
+    /**
+     * Returns the total number of registered users.
+     *
+     * @return total number of registered users
+     */
     public int getTotalUsers() {
         return totalUsers;
     }
 
-    /** @return total number of customers */
+    /**
+     * Returns the total number of customers.
+     *
+     * @return total number of customers
+     */
     public int getTotalCustomers() {
         return totalCustomers;
     }
 
-    /** @return total number of sellers */
+    /**
+     * Returns the total number of sellers.
+     *
+     * @return total number of sellers
+     */
     public int getTotalSellers() {
         return totalSellers;
     }
 
-    /** @return total number of administrators */
+    /**
+     * Returns the total number of administrators.
+     *
+     * @return total number of administrators
+     */
     public int getTotalAdmins() {
         return totalAdmins;
     }
 
-    /** @return number of pending seller applications */
+    /**
+     * Returns the number of pending seller applications.
+     *
+     * @return number of pending seller applications
+     */
     public int getPendingSellers() {
         return pendingSellers;
     }
 
-    /** @return number of approved seller applications */
+    /**
+     * Returns the number of approved seller applications.
+     *
+     * @return number of approved seller applications
+     */
     public int getApprovedSellers() {
         return approvedSellers;
     }
 
-    /** @return number of rejected seller applications */
+    /**
+     * Returns the number of rejected seller applications.
+     *
+     * @return number of rejected seller applications
+     */
     public int getRejectedSellers() {
         return rejectedSellers;
     }
 
-    /** @return total number of administrative actions */
+    /**
+     * Returns the total number of administrative actions.
+     *
+     * @return total number of administrative actions
+     */
     public int getTotalAdminActions() {
         return totalAdminActions;
     }
 
-    /** @return number of seller approval actions */
+    /**
+     * Returns the number of seller approval actions.
+     *
+     * @return number of seller approval actions
+     */
     public int getApproveActions() {
         return approveActions;
     }
 
-    /** @return number of seller rejection actions */
+    /**
+     * Returns the number of seller rejection actions.
+     *
+     * @return number of seller rejection actions
+     */
     public int getRejectActions() {
         return rejectActions;
     }
 
-    /** @return number of undone administrative actions */
+    /**
+     * Returns the number of undone administrative actions.
+     *
+     * @return number of undone administrative actions
+     */
     public int getUndoneActions() {
         return undoneActions;
     }
