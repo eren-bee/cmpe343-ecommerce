@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * Repository class handling database operations for administrative tasks,
- * including seller application reviews, user listing, audit logging, and undo actions.
+ * including seller application reviews, user listing/filtering, audit logging, and undo actions.
  */
 public class AdminActionRepository {
     private final String dbPassword;
@@ -61,17 +61,71 @@ public class AdminActionRepository {
              ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
-                users.add(new UserSummary(
-                        rs.getInt("id"),
-                        rs.getString("username"),
-                        rs.getString("full_name"),
-                        rs.getString("role"),
-                        rs.getString("seller_status"),
-                        rs.getTimestamp("created_at")
-                ));
+                users.add(mapUserSummary(rs));
             }
         }
         return users;
+    }
+
+    /**
+     * Retrieves registered users filtered by their system role.
+     *
+     * @param role the role to filter by (CUSTOMER, SELLER, ADMIN)
+     * @return a list of users matching the specified role
+     * @throws SQLException if a database access error occurs
+     */
+    public List<UserSummary> findUsersByRole(String role) throws SQLException {
+        List<UserSummary> users = new ArrayList<>();
+        String sql = "SELECT id, username, full_name, role, seller_status, created_at " +
+                "FROM users WHERE role = ? ORDER BY id ASC";
+
+        try (Connection conn = DatabaseConnection.open(dbPassword);
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, role);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    users.add(mapUserSummary(rs));
+                }
+            }
+        }
+        return users;
+    }
+
+    /**
+     * Searches registered users by matching a keyword against username or full name.
+     *
+     * @param keyword the search text
+     * @return a list of matching users
+     * @throws SQLException if a database access error occurs
+     */
+    public List<UserSummary> searchUsers(String keyword) throws SQLException {
+        List<UserSummary> users = new ArrayList<>();
+        String sql = "SELECT id, username, full_name, role, seller_status, created_at " +
+                "FROM users WHERE LOWER(username) LIKE LOWER(?) OR LOWER(full_name) LIKE LOWER(?) ORDER BY id ASC";
+        String pattern = "%" + keyword + "%";
+
+        try (Connection conn = DatabaseConnection.open(dbPassword);
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, pattern);
+            ps.setString(2, pattern);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    users.add(mapUserSummary(rs));
+                }
+            }
+        }
+        return users;
+    }
+
+    private UserSummary mapUserSummary(ResultSet rs) throws SQLException {
+        return new UserSummary(
+                rs.getInt("id"),
+                rs.getString("username"),
+                rs.getString("full_name"),
+                rs.getString("role"),
+                rs.getString("seller_status"),
+                rs.getTimestamp("created_at")
+        );
     }
 
     /**
@@ -187,6 +241,39 @@ public class AdminActionRepository {
             }
         }
         return logs;
+    }
+
+    /**
+     * Retrieves the most recent non-undone administrative action performed by the specified admin
+     * so it can be previewed before confirmation.
+     *
+     * @param adminId the ID of the administrator
+     * @return the latest undoable AdminActionLog, or null if none exists
+     * @throws SQLException if a database access error occurs
+     */
+    public AdminActionLog findLastUndoableAction(int adminId) throws SQLException {
+        String sql = "SELECT id, admin_id, target_user_id, action_type, previous_role, previous_status, is_undone, created_at " +
+                "FROM admin_actions WHERE admin_id = ? AND is_undone = FALSE ORDER BY id DESC LIMIT 1";
+
+        try (Connection conn = DatabaseConnection.open(dbPassword);
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, adminId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new AdminActionLog(
+                            rs.getInt("id"),
+                            rs.getInt("admin_id"),
+                            rs.getInt("target_user_id"),
+                            rs.getString("action_type"),
+                            rs.getString("previous_role"),
+                            rs.getString("previous_status"),
+                            rs.getBoolean("is_undone"),
+                            rs.getTimestamp("created_at")
+                    );
+                }
+            }
+        }
+        return null;
     }
 
     /**
