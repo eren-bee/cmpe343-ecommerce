@@ -39,42 +39,74 @@ public class AdminActionLog {
         this.createdAt = createdAt;
     }
 
-    /** @return the log entry ID */
+    /**
+     * Returns the unique log entry ID.
+     *
+     * @return the log entry ID
+     */
     public int getId() {
         return id;
     }
 
-    /** @return the administrator's user ID */
+    /**
+     * Returns the ID of the administrator who performed the action.
+     *
+     * @return the administrator's user ID
+     */
     public int getAdminId() {
         return adminId;
     }
 
-    /** @return the affected user's ID */
+    /**
+     * Returns the ID of the user affected by the action.
+     *
+     * @return the affected user's ID
+     */
     public int getTargetUserId() {
         return targetUserId;
     }
 
-    /** @return the action type */
+    /**
+     * Returns the type of administrative action performed.
+     *
+     * @return the action type
+     */
     public String getActionType() {
         return actionType;
     }
 
-    /** @return the target user's previous role */
+    /**
+     * Returns the target user's role before the action.
+     *
+     * @return the target user's previous role
+     */
     public String getPreviousRole() {
         return previousRole;
     }
 
-    /** @return the target user's previous seller status */
+    /**
+     * Returns the target user's seller status before the action.
+     *
+     * @return the target user's previous seller status
+     */
     public String getPreviousStatus() {
         return previousStatus;
     }
 
-    /** @return true if the action has been undone, false otherwise */
+    /**
+     * Indicates whether this action has been undone.
+     *
+     * @return true if the action has been undone, false otherwise
+     */
     public boolean isUndone() {
         return undone;
     }
 
-    /** @return the timestamp when the action occurred */
+    /**
+     * Returns the timestamp when the action was recorded.
+     *
+     * @return the timestamp when the action occurred
+     */
     public Timestamp getCreatedAt() {
         return createdAt;
     }

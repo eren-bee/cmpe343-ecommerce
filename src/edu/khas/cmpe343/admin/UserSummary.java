@@ -32,32 +32,56 @@ public class UserSummary {
         this.createdAt = createdAt;
     }
 
-    /** @return the user ID */
+    /**
+     * Returns the unique user ID.
+     *
+     * @return the user ID
+     */
     public int getId() {
         return id;
     }
 
-    /** @return the username */
+    /**
+     * Returns the user's login username.
+     *
+     * @return the username
+     */
     public String getUsername() {
         return username;
     }
 
-    /** @return the user's full name */
+    /**
+     * Returns the user's full name.
+     *
+     * @return the user's full name
+     */
     public String getFullName() {
         return fullName;
     }
 
-    /** @return the user's role */
+    /**
+     * Returns the user's system role.
+     *
+     * @return the user's role
+     */
     public String getRole() {
         return role;
     }
 
-    /** @return the seller application status */
+    /**
+     * Returns the user's seller application status.
+     *
+     * @return the seller application status
+     */
     public String getSellerStatus() {
         return sellerStatus;
     }
 
-    /** @return the creation timestamp */
+    /**
+     * Returns the account creation timestamp.
+     *
+     * @return the creation timestamp
+     */
     public Timestamp getCreatedAt() {
         return createdAt;
     }
