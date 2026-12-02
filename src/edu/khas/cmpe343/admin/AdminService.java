@@ -40,6 +40,28 @@ public class AdminService {
     }
 
     /**
+     * Retrieves users filtered by a specific role.
+     *
+     * @param role the role to filter by (CUSTOMER, SELLER, ADMIN)
+     * @return a list of matching users
+     * @throws SQLException if a database error occurs
+     */
+    public List<UserSummary> getUsersByRole(String role) throws SQLException {
+        return repository.findUsersByRole(role);
+    }
+
+    /**
+     * Searches users by username or full name.
+     *
+     * @param keyword the search keyword
+     * @return a list of matching users
+     * @throws SQLException if a database error occurs
+     */
+    public List<UserSummary> searchUsers(String keyword) throws SQLException {
+        return repository.searchUsers(keyword);
+    }
+
+    /**
      * Retrieves all pending seller applications.
      *
      * @return a list of pending seller applications
@@ -81,6 +103,17 @@ public class AdminService {
      */
     public List<AdminActionLog> getActionHistory() throws SQLException {
         return repository.findAllActions();
+    }
+
+    /**
+     * Retrieves the most recent undoable action performed by the specified administrator.
+     *
+     * @param adminId the ID of the administrator
+     * @return the latest undoable action log, or null if none exists
+     * @throws SQLException if a database error occurs
+     */
+    public AdminActionLog getLastUndoableAction(int adminId) throws SQLException {
+        return repository.findLastUndoableAction(adminId);
     }
 
     /**
