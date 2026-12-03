@@ -260,6 +260,6 @@ public class AdminMenu {
         Scanner scanner = new Scanner(System.in);
         System.out.print("Enter MySQL password for myuser: ");
         String password = scanner.nextLine();
-        new AdminMenu(1, password, scanner).show();
+        new AdminMenu(3, password, scanner).show();
     }
 }
