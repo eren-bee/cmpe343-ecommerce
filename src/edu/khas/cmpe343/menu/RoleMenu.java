@@ -1,0 +1,445 @@
+
+package edu.khas.cmpe343.menu;
+
+import edu.khas.cmpe343.account.AccountService;
+import edu.khas.cmpe343.account.AuthService;
+import edu.khas.cmpe343.account.DataAccessException;
+import edu.khas.cmpe343.account.Role;
+import edu.khas.cmpe343.account.SellerStatus;
+import edu.khas.cmpe343.account.SessionUser;
+import edu.khas.cmpe343.account.UserProfile;
+
+import edu.khas.cmpe343.admin.AdminMenu;
+import edu.khas.cmpe343.report.ReportMenu;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Displays available operations according to the user's role.
+ */
+public class RoleMenu {
+
+    /**
+     * Represents a menu option and its associated action.
+     */
+    private record MenuItem(
+        String label,
+        Runnable action
+    ) {
+    }
+
+    private final AuthService authService;
+
+    private final AccountService accountService;
+
+    private final AccountPrompt prompt;
+
+    private final String dbPassword;
+
+    private SessionUser session;
+
+    /**
+     * Creates the role-based menu.
+     *
+     * @param session authenticated user session
+     * @param authService authentication service
+     * @param accountService account management service
+     * @param prompt shared terminal helper
+     * @param dbPassword database password
+     */
+    public RoleMenu(
+        SessionUser session,
+        AuthService authService,
+        AccountService accountService,
+        AccountPrompt prompt,
+        String dbPassword
+    ) {
+
+        this.session = session;
+
+        this.authService = authService;
+
+        this.accountService = accountService;
+
+        this.prompt = prompt;
+
+        this.dbPassword = dbPassword;
+    }
+
+    /**
+     * Displays the role menu until the user logs out.
+     */
+    public void show() {
+
+        while (true) {
+
+            if (!refresh()) {
+
+                return;
+            }
+
+            List<MenuItem> items = buildItems();
+
+            prompt.header(
+                session.role() + " MENU",
+                session
+            );
+
+            for (int i = 0; i < items.size(); i++) {
+
+                prompt.option(
+                    i + 1,
+                    items.get(i).label()
+                );
+            }
+
+            prompt.option(0, "Logout");
+
+            int choice = prompt.readChoice(
+                "Your choice: ",
+                0,
+                items.size()
+            );
+
+            if (choice == 0) {
+
+                prompt.success(
+                    "You have logged out. Goodbye, "
+                    + session.fullName() + "!"
+                );
+
+                session = null;
+
+                return;
+            }
+
+            try {
+
+                items.get(choice - 1).action().run();
+
+            } catch (DataAccessException exception) {
+
+                prompt.error(exception.getMessage());
+            }
+        }
+    }
+
+    /**
+     * Refreshes user information and role from the database.
+     *
+     * @return true if the session is still valid
+     */
+    private boolean refresh() {
+
+        try {
+
+            Optional<SessionUser> fresh =
+                authService.refreshSession(session);
+
+            if (fresh.isEmpty()) {
+
+                prompt.error(
+                    "Account not found. You have been logged out."
+                );
+
+                session = null;
+
+                return false;
+            }
+
+            if (fresh.get().role() != session.role()) {
+
+                prompt.info(
+                    "Your role has changed to "
+                    + fresh.get().role()
+                );
+            }
+
+            session = fresh.get();
+
+            return true;
+
+        } catch (DataAccessException exception) {
+
+            prompt.error(exception.getMessage());
+
+            session = null;
+
+            return false;
+        }
+    }
+
+    /**
+     * Builds the menu options available to the current role.
+     *
+     * @return list of permitted menu items
+     */
+    private List<MenuItem> buildItems() {
+
+        List<MenuItem> items = new ArrayList<>();
+
+        // Customer operations are available to every role.
+
+        items.add(new MenuItem(
+            "Browse / Search / Sort Products",
+            () -> notConnected("Catalog", "Arda")
+        ));
+
+        items.add(new MenuItem(
+            "My Shopping Cart",
+            () -> notConnected("Shopping Cart", "Sarp")
+        ));
+
+        items.add(new MenuItem(
+            "Checkout (Cash on Delivery)",
+            () -> notConnected("Checkout", "Eren")
+        ));
+
+        items.add(new MenuItem(
+            "My Coupons",
+            () -> notConnected("Coupons", "Eren")
+        ));
+
+        items.add(new MenuItem(
+            "Rate a Purchased Product",
+            () -> notConnected("Rating", "Arda")
+        ));
+
+        items.add(new MenuItem(
+            "My Purchase History",
+            () -> notConnected("Purchase History", "Sarp")
+        ));
+
+        switch (session.role()) {
+
+            case CUSTOMER -> {
+
+                items.add(new MenuItem(
+                    "Seller Application",
+                    this::sellerApplication
+                ));
+            }
+
+            case SELLER -> {
+
+                items.add(new MenuItem(
+                    "My Products (Add / Update / Delete)",
+                    () -> notConnected("Seller Products", "Arda")
+                ));
+
+                items.add(new MenuItem(
+                    "My Sales History",
+                    () -> notConnected("Sales History", "Sarp")
+                ));
+
+                items.add(new MenuItem(
+                    "My Seller Statistics",
+                    () -> notConnected("Seller Statistics", "Sarp")
+                ));
+            }
+
+            case ADMIN -> {
+
+                items.add(new MenuItem(
+                    "Admin Panel",
+                    this::openAdminPanel
+                ));
+
+                items.add(new MenuItem(
+                    "System Reports",
+                    this::openReports
+                ));
+
+                items.add(new MenuItem(
+                    "View All Products",
+                    () -> notConnected("Admin Product List", "Sarp / Arda")
+                ));
+            }
+        }
+
+        items.add(new MenuItem(
+            "Profile Settings",
+            this::openProfile
+        ));
+
+        return items;
+    }
+
+    /**
+     * Opens the profile settings menu.
+     */
+    private void openProfile() {
+
+        new ProfileMenu(
+            accountService,
+            prompt
+        ).show(session);
+    }
+
+    /**
+     * Displays and submits a seller application.
+     */
+    private void sellerApplication() {
+
+        prompt.header("SELLER APPLICATION", session);
+
+        Optional<UserProfile> current =
+            accountService.getProfile(session.id());
+
+        if (current.isEmpty()) {
+
+            prompt.error("Account not found.");
+
+            return;
+        }
+
+        UserProfile profile = current.get();
+
+        prompt.info(
+            "Application status: "
+            + profile.sellerStatus()
+        );
+
+        if (profile.role() != Role.CUSTOMER) {
+
+            prompt.error(
+                "Only customers can apply to become a seller."
+            );
+
+            return;
+        }
+
+        if (profile.sellerStatus() == SellerStatus.PENDING) {
+
+            prompt.info(
+                "Your application is waiting for admin review."
+            );
+
+            return;
+        }
+
+        if (profile.sellerStatus() == SellerStatus.APPROVED) {
+
+            prompt.info(
+                "Your application is already approved."
+            );
+
+            return;
+        }
+
+        if (profile.sellerStatus() == SellerStatus.REJECTED) {
+
+            prompt.info(
+                "Your previous application was rejected. "
+                + "You may apply again."
+            );
+        }
+
+        if (!prompt.confirm(
+            "Do you want to apply to become a seller?"
+        )) {
+
+            prompt.info("Application cancelled.");
+
+            return;
+        }
+
+        boolean submitted =
+            accountService.applyForSeller(session.id());
+
+        if (submitted) {
+
+            prompt.success(
+                "Application submitted successfully."
+            );
+
+            prompt.info("Status: PENDING");
+
+        } else {
+
+            prompt.error(
+                "Seller application could not be submitted."
+            );
+        }
+    }
+
+    /**
+     * Opens the existing admin panel for an authorized admin.
+     */
+    private void openAdminPanel() {
+
+        Optional<SessionUser> admin = requireFreshAdmin();
+
+        if (admin.isPresent()) {
+
+            new AdminMenu(
+                admin.get().id(),
+                admin.get().fullName(),
+                dbPassword,
+                prompt.scanner()
+            ).show();
+        }
+    }
+
+    /**
+     * Opens the existing system reports menu.
+     */
+    private void openReports() {
+
+        if (requireFreshAdmin().isPresent()) {
+
+            new ReportMenu(dbPassword).show();
+        }
+    }
+
+    /**
+     * Verifies current admin authorization using the database.
+     *
+     * @return verified admin session or an empty Optional
+     */
+    private Optional<SessionUser> requireFreshAdmin() {
+
+        Optional<SessionUser> fresh =
+            authService.refreshSession(session);
+
+        if (fresh.isEmpty()
+            || fresh.get().role() != Role.ADMIN) {
+
+            prompt.error(
+                "Access denied. ADMIN role is required."
+            );
+
+            return Optional.empty();
+        }
+
+        session = fresh.get();
+
+        return fresh;
+    }
+
+    /**
+     * Displays a message for modules awaiting team integration.
+     *
+     * @param feature module name
+     * @param owner responsible team member
+     */
+    private void notConnected(
+        String feature,
+        String owner
+    ) {
+
+        prompt.info(
+            feature + " is not connected yet."
+        );
+
+        prompt.info(
+            "Responsible team member: " + owner
+        );
+
+        prompt.info(
+            "Current user ID: " + session.id()
+        );
+    }
+}
