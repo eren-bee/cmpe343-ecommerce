@@ -220,7 +220,7 @@ CREATE TABLE IF NOT EXISTS products (
     COLLATE=utf8mb4_unicode_ci;
 
 -- db/orders.sql
-CREATE TABLE orders (
+CREATE TABLE IF NOT EXISTS orders (
                         id INT AUTO_INCREMENT PRIMARY KEY,
                         customer_id INT NOT NULL,
                         items_total DECIMAL(14, 2) NOT NULL,
@@ -242,8 +242,8 @@ CREATE TABLE orders (
                             )
 ) ENGINE = InnoDB;
 
-CREATE TABLE order_items (
-CREATE TABLE order_items (
+
+CREATE TABLE IF NOT EXISTS order_items (
                              id INT AUTO_INCREMENT PRIMARY KEY,
                              order_id INT NOT NULL,
                              product_id INT NOT NULL,
@@ -319,7 +319,7 @@ CREATE TABLE IF NOT EXISTS coupons (
 
 -- db/product_seed_data.sql
 -- Run this script after the demo seller has been added.
-INSERT INTO products (
+INSERT IGNORE INTO products (
     seller_id,
     name,
     category,
