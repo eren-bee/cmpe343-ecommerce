@@ -1,5 +1,5 @@
--- CMPE343 e-commerce schema and demo data. Run once on an empty database.
--- This script does not reset an existing installation.
+-- CMPE343 e-commerce schema and demo data. Use a fresh database for the full schema.
+-- Re-running the script does not migrate existing table definitions.
 SET NAMES utf8mb4;
 
 -- db/users.sql
@@ -17,42 +17,42 @@ CREATE TABLE IF NOT EXISTS users (
 
                                      username VARCHAR(30) NOT NULL,
 
-    password_hash VARCHAR(255) NOT NULL,
+                                     password_hash VARCHAR(255) NOT NULL,
 
-    name VARCHAR(50) NOT NULL,
+                                     name VARCHAR(50) NOT NULL,
 
-    surname VARCHAR(50) NOT NULL,
+                                     surname VARCHAR(50) NOT NULL,
 
-    full_name VARCHAR(101) NOT NULL,
+                                     full_name VARCHAR(101) NOT NULL,
 
-    email VARCHAR(100) NULL,
+                                     email VARCHAR(100) NULL,
 
-    role ENUM(
-                 'CUSTOMER',
-                 'SELLER',
-                 'ADMIN'
-             ) NOT NULL DEFAULT 'CUSTOMER',
+                                     role ENUM(
+                                         'CUSTOMER',
+                                         'SELLER',
+                                         'ADMIN'
+                                         ) NOT NULL DEFAULT 'CUSTOMER',
 
-    seller_status ENUM(
-                          'NONE',
-                          'PENDING',
-                          'APPROVED',
-                          'REJECTED'
-                      ) NOT NULL DEFAULT 'NONE',
+                                     seller_status ENUM(
+                                         'NONE',
+                                         'PENDING',
+                                         'APPROVED',
+                                         'REJECTED'
+                                         ) NOT NULL DEFAULT 'NONE',
 
-    created_at TIMESTAMP NOT NULL
-    DEFAULT CURRENT_TIMESTAMP,
+                                     created_at TIMESTAMP NOT NULL
+                                                    DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT pk_users PRIMARY KEY (id),
+                                     CONSTRAINT pk_users PRIMARY KEY (id),
 
-    CONSTRAINT uq_users_username UNIQUE (username),
+                                     CONSTRAINT uq_users_username UNIQUE (username),
 
-    CONSTRAINT uq_users_email UNIQUE (email)
+                                     CONSTRAINT uq_users_email UNIQUE (email)
 
-    ) ENGINE = InnoDB
-    DEFAULT CHARSET = utf8mb4
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
 
-    COLLATE = utf8mb4_unicode_ci;
+  COLLATE = utf8mb4_unicode_ci;
 -- Create the profile change history table
 CREATE TABLE IF NOT EXISTS profile_changes (
 
@@ -61,35 +61,35 @@ CREATE TABLE IF NOT EXISTS profile_changes (
                                                user_id INT NOT NULL,
 
                                                field_name ENUM(
-                                               'USERNAME',
-                                               'NAME',
-                                               'SURNAME',
-                                               'EMAIL'
-) NOT NULL,
+                                                   'USERNAME',
+                                                   'NAME',
+                                                   'SURNAME',
+                                                   'EMAIL'
+                                                   ) NOT NULL,
 
-    old_value VARCHAR(100) NULL,
+                                               old_value VARCHAR(100) NULL,
 
-    new_value VARCHAR(100) NOT NULL,
+                                               new_value VARCHAR(100) NOT NULL,
 
-    changed_at TIMESTAMP NOT NULL
-    DEFAULT CURRENT_TIMESTAMP,
+                                               changed_at TIMESTAMP NOT NULL
+                                                                        DEFAULT CURRENT_TIMESTAMP,
 
-    undone_at TIMESTAMP NULL DEFAULT NULL,
+                                               undone_at TIMESTAMP NULL DEFAULT NULL,
 
-    CONSTRAINT pk_profile_changes
-    PRIMARY KEY (id),
+                                               CONSTRAINT pk_profile_changes
+                                                   PRIMARY KEY (id),
 
-    CONSTRAINT fk_profile_changes_user
-    FOREIGN KEY (user_id)
-    REFERENCES users(id)
-    ON DELETE CASCADE,
+                                               CONSTRAINT fk_profile_changes_user
+                                                   FOREIGN KEY (user_id)
+                                                       REFERENCES users(id)
+                                                       ON DELETE CASCADE,
 
-    INDEX idx_profile_changes_user_open
-(user_id, undone_at, id)
+                                               INDEX idx_profile_changes_user_open
+                                                   (user_id, undone_at, id)
 
-    ) ENGINE = InnoDB
-    DEFAULT CHARSET = utf8mb4
-    COLLATE = utf8mb4_unicode_ci;
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci;
 -- Create the demo customer account
 INSERT INTO users (
     username, password_hash, name, surname,
@@ -165,13 +165,14 @@ CREATE TABLE IF NOT EXISTS admin_actions (
                                              admin_id INT NOT NULL,
                                              target_user_id INT NOT NULL,
                                              action_type ENUM('APPROVE_SELLER', 'REJECT_SELLER') NOT NULL,
-    previous_role ENUM('CUSTOMER', 'SELLER', 'ADMIN') NOT NULL,
-    previous_status ENUM('NONE', 'PENDING', 'APPROVED', 'REJECTED') NOT NULL,
-    is_undone BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (admin_id) REFERENCES users(id),
-    FOREIGN KEY (target_user_id) REFERENCES users(id)
-    );
+                                             previous_role ENUM('CUSTOMER', 'SELLER', 'ADMIN') NOT NULL,
+                                             previous_status ENUM('NONE', 'PENDING', 'APPROVED', 'REJECTED') NOT NULL,
+                                             is_undone BOOLEAN NOT NULL DEFAULT FALSE,
+                                             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                                             FOREIGN KEY (admin_id) REFERENCES users(id),
+                                             FOREIGN KEY (target_user_id) REFERENCES users(id),
+                                             INDEX idx_admin_actions_admin_undo (admin_id, is_undone, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- db/products.sql
 -- Stores the products listed by sellers.
@@ -180,96 +181,99 @@ CREATE TABLE IF NOT EXISTS products (
                                         seller_id INT NOT NULL,
                                         name VARCHAR(150) NOT NULL,
 
-    category ENUM(
-                     'HOME_AND_FURNITURE',
-                     'STATIONERY_AND_OFFICE',
-                     'ELECTRONICS'
-                 ) NOT NULL,
+                                        category ENUM(
+                                            'HOME_AND_FURNITURE',
+                                            'STATIONERY_AND_OFFICE',
+                                            'ELECTRONICS'
+                                            ) NOT NULL,
 
     -- The checkout adds VAT to this price.
-    unit_price DECIMAL(12,2) NOT NULL,
-    vat_percent DECIMAL(5,2) NOT NULL DEFAULT 20.00,
-    stock_quantity INT NOT NULL DEFAULT 0,
-    product_condition ENUM('NEW', 'SECOND_HAND') NOT NULL DEFAULT 'NEW',
+                                        unit_price DECIMAL(12,2) NOT NULL,
+                                        vat_percent DECIMAL(5,2) NOT NULL DEFAULT 20.00,
+                                        stock_quantity INT NOT NULL DEFAULT 0,
+                                        product_condition ENUM('NEW', 'SECOND_HAND') NOT NULL DEFAULT 'NEW',
 
     -- Inactive products stay in the database but are hidden from the catalog.
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+                                        is_active BOOLEAN NOT NULL DEFAULT TRUE,
 
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-    ON UPDATE CURRENT_TIMESTAMP,
+                                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                                            ON UPDATE CURRENT_TIMESTAMP,
 
     -- A product must belong to an existing user.
-    CONSTRAINT fk_products_seller
-    FOREIGN KEY (seller_id) REFERENCES users(id),
+                                        CONSTRAINT fk_products_seller
+                                            FOREIGN KEY (seller_id) REFERENCES users(id),
 
     -- These rules prevent invalid prices, VAT rates, and stock values.
-    CONSTRAINT chk_products_price
-    CHECK (unit_price >= 0),
-    CONSTRAINT chk_products_vat
-    CHECK (vat_percent >= 0 AND vat_percent <= 100),
-    CONSTRAINT chk_products_stock
-    CHECK (stock_quantity >= 0),
+                                        CONSTRAINT chk_products_price
+                                            CHECK (unit_price >= 0),
+                                        CONSTRAINT chk_products_vat
+                                            CHECK (vat_percent >= 0 AND vat_percent <= 100),
+                                        CONSTRAINT chk_products_stock
+                                            CHECK (stock_quantity >= 0),
+
+    -- Referenced by the order item product and seller foreign key.
+                                        CONSTRAINT uq_products_id_seller UNIQUE (id, seller_id),
 
     -- These indexes help with common catalog lookups.
-    INDEX idx_products_seller (seller_id),
-    INDEX idx_products_category_active (category, is_active),
-    INDEX idx_products_name (name)
-    ) ENGINE=InnoDB
-    DEFAULT CHARSET=utf8mb4
-    COLLATE=utf8mb4_unicode_ci;
+                                        INDEX idx_products_seller (seller_id),
+                                        INDEX idx_products_category_active (category, is_active),
+                                        INDEX idx_products_name (name)
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci;
 
 -- db/orders.sql
 CREATE TABLE IF NOT EXISTS orders (
-                        id INT AUTO_INCREMENT PRIMARY KEY,
-                        customer_id INT NOT NULL,
-                        items_total DECIMAL(14, 2) NOT NULL,
-                        shipping_fee DECIMAL(14, 2) NOT NULL,
-                        discount DECIMAL(14, 2) NOT NULL,
-                        total DECIMAL(14, 2) NOT NULL,
-                        payment_method ENUM('COD') NOT NULL DEFAULT 'COD',
-                        status ENUM('DELIVERED') NOT NULL DEFAULT 'DELIVERED',
-                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                      id INT AUTO_INCREMENT PRIMARY KEY,
+                                      customer_id INT NOT NULL,
+                                      items_total DECIMAL(14, 2) NOT NULL,
+                                      shipping_fee DECIMAL(14, 2) NOT NULL,
+                                      discount DECIMAL(14, 2) NOT NULL,
+                                      total DECIMAL(14, 2) NOT NULL,
+                                      payment_method ENUM('COD') NOT NULL DEFAULT 'COD',
+                                      status ENUM('DELIVERED') NOT NULL DEFAULT 'DELIVERED',
+                                      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-                        CONSTRAINT fk_orders_customer
-                            FOREIGN KEY (customer_id) REFERENCES users(id),
+                                      CONSTRAINT fk_orders_customer
+                                          FOREIGN KEY (customer_id) REFERENCES users(id),
 
-                        CONSTRAINT chk_orders_amounts CHECK (
-                            items_total >= 0
-                                AND shipping_fee >= 0
-                                AND discount BETWEEN 0 AND items_total
-                                AND total = items_total + shipping_fee - discount
-                            )
-) ENGINE = InnoDB;
+                                      CONSTRAINT chk_orders_amounts CHECK (
+                                          items_total >= 0
+                                              AND shipping_fee >= 0
+                                              AND discount BETWEEN 0 AND items_total
+                                              AND total = items_total + shipping_fee - discount
+                                          ),
+                                      INDEX idx_orders_customer_created (customer_id, created_at)
+) ENGINE = InnoDB DEFAULT CHARSET=utf8mb4;
 
 
 CREATE TABLE IF NOT EXISTS order_items (
-                             id INT AUTO_INCREMENT PRIMARY KEY,
-                             order_id INT NOT NULL,
-                             product_id INT NOT NULL,
-                             seller_id INT NOT NULL,
-                             product_name VARCHAR(255) NOT NULL,
-                             quantity INT NOT NULL,
-                             unit_price DECIMAL(14, 2) NOT NULL,
-                             vat_percent DECIMAL(5, 2) NOT NULL,
-                             line_total DECIMAL(14, 2) NOT NULL,
+                                           id INT AUTO_INCREMENT PRIMARY KEY,
+                                           order_id INT NOT NULL,
+                                           product_id INT NOT NULL,
+                                           seller_id INT NOT NULL,
+                                           product_name VARCHAR(255) NOT NULL,
+                                           quantity INT NOT NULL,
+                                           unit_price DECIMAL(14, 2) NOT NULL,
+                                           vat_percent DECIMAL(5, 2) NOT NULL,
+                                           line_total DECIMAL(14, 2) NOT NULL,
 
-                             CONSTRAINT fk_order_items_order
-                                 FOREIGN KEY (order_id) REFERENCES orders(id),
+                                           CONSTRAINT fk_order_items_order
+                                               FOREIGN KEY (order_id) REFERENCES orders(id),
 
-                             CONSTRAINT fk_order_items_product
-                                 FOREIGN KEY (product_id) REFERENCES products(id),
+                                           CONSTRAINT fk_order_items_product_seller
+                                               FOREIGN KEY (product_id, seller_id)
+                                                   REFERENCES products(id, seller_id),
 
-                             CONSTRAINT fk_order_items_seller
-                                 FOREIGN KEY (seller_id) REFERENCES users(id),
-
-                             CONSTRAINT chk_order_items_amounts CHECK (
-                                 quantity > 0
-                                     AND unit_price >= 0
-                                     AND vat_percent >= 0
-                                     AND line_total >= 0
-                                 )
-) ENGINE = InnoDB;
+                                           CONSTRAINT chk_order_items_amounts CHECK (
+                                               quantity > 0
+                                                   AND unit_price >= 0
+                                                   AND vat_percent BETWEEN 0 AND 100
+                                                   AND line_total >= 0
+                                               ),
+                                           INDEX idx_order_items_seller_order (seller_id, order_id)
+) ENGINE = InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- db/ratings.sql
 -- Stores one rating from a customer for a product.
@@ -282,19 +286,19 @@ CREATE TABLE IF NOT EXISTS ratings (
     -- A customer can rate each product only once.
                                        PRIMARY KEY (user_id, product_id),
 
-    CONSTRAINT fk_ratings_user
-    FOREIGN KEY (user_id) REFERENCES users(id),
-    CONSTRAINT fk_ratings_product
-    FOREIGN KEY (product_id) REFERENCES products(id),
+                                       CONSTRAINT fk_ratings_user
+                                           FOREIGN KEY (user_id) REFERENCES users(id),
+                                       CONSTRAINT fk_ratings_product
+                                           FOREIGN KEY (product_id) REFERENCES products(id),
 
     -- The project uses a 1-to-5 rating scale.
-    CONSTRAINT chk_ratings_score
-    CHECK (score BETWEEN 1 AND 5),
+                                       CONSTRAINT chk_ratings_score
+                                           CHECK (score BETWEEN 1 AND 5),
 
-    INDEX idx_ratings_product (product_id)
-    ) ENGINE=InnoDB
-    DEFAULT CHARSET=utf8mb4
-    COLLATE=utf8mb4_unicode_ci;
+                                       INDEX idx_ratings_product (product_id)
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci;
 
 -- db/coupons.sql
 CREATE TABLE IF NOT EXISTS coupons (
@@ -303,23 +307,23 @@ CREATE TABLE IF NOT EXISTS coupons (
                                        earned_order_id INT NOT NULL UNIQUE,
                                        used_order_id INT UNIQUE,
                                        discount_type ENUM('FIXED', 'PERCENTAGE') NOT NULL,
-    discount_value DECIMAL(12,2) NOT NULL,
-    CONSTRAINT fk_coupons_customer
-    FOREIGN KEY (customer_id) REFERENCES users(id),
-    CONSTRAINT fk_coupons_earned_order
-    FOREIGN KEY (earned_order_id) REFERENCES orders(id),
-    CONSTRAINT fk_coupons_used_order
-    FOREIGN KEY (used_order_id) REFERENCES orders(id),
-    CONSTRAINT chk_coupons_value CHECK (
+                                       discount_value DECIMAL(12,2) NOT NULL,
+                                       CONSTRAINT fk_coupons_customer
+                                           FOREIGN KEY (customer_id) REFERENCES users(id),
+                                       CONSTRAINT fk_coupons_earned_order
+                                           FOREIGN KEY (earned_order_id) REFERENCES orders(id),
+                                       CONSTRAINT fk_coupons_used_order
+                                           FOREIGN KEY (used_order_id) REFERENCES orders(id),
+                                       CONSTRAINT chk_coupons_value CHECK (
                                            discount_value > 0
-                                           AND (discount_type = 'FIXED' OR discount_value <= 100)
-    ),
-    INDEX idx_coupons_available (customer_id, used_order_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+                                               AND (discount_type = 'FIXED' OR discount_value <= 100)
+                                           ),
+                                       INDEX idx_coupons_available (customer_id, used_order_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- db/product_seed_data.sql
--- Run this script after the demo seller has been added.
-INSERT IGNORE INTO products (
+-- Insert missing demo products without resetting edited prices or stock.
+INSERT INTO products (
     seller_id,
     name,
     category,
@@ -389,4 +393,11 @@ FROM users AS seller
     UNION ALL SELECT 'Masaüstü Mikrofon', 'ELECTRONICS', 1700.00, 6
 ) AS seed
 WHERE seller.username = 'sell'
-  AND seller.role = 'SELLER';
+  AND seller.role = 'SELLER'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM products AS existing_product
+    WHERE existing_product.seller_id = seller.id
+      AND existing_product.name = seed.name
+      AND existing_product.category = seed.category
+);
