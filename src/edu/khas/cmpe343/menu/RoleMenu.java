@@ -10,8 +10,11 @@ import edu.khas.cmpe343.account.SessionUser;
 import edu.khas.cmpe343.account.UserProfile;
 
 import edu.khas.cmpe343.admin.AdminMenu;
+import edu.khas.cmpe343.checkout.CheckoutMenu;
+import edu.khas.cmpe343.checkout.CheckoutService;
 import edu.khas.cmpe343.report.ReportMenu;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -25,8 +28,8 @@ public class RoleMenu {
      * Represents a menu option and its associated action.
      */
     private record MenuItem(
-        String label,
-        Runnable action
+            String label,
+            Runnable action
     ) {
     }
 
@@ -37,6 +40,8 @@ public class RoleMenu {
     private final AccountPrompt prompt;
 
     private final String dbPassword;
+
+    private final CheckoutMenu checkoutMenu;
 
     private SessionUser session;
 
@@ -50,11 +55,11 @@ public class RoleMenu {
      * @param dbPassword database password
      */
     public RoleMenu(
-        SessionUser session,
-        AuthService authService,
-        AccountService accountService,
-        AccountPrompt prompt,
-        String dbPassword
+            SessionUser session,
+            AuthService authService,
+            AccountService accountService,
+            AccountPrompt prompt,
+            String dbPassword
     ) {
 
         this.session = session;
@@ -66,6 +71,10 @@ public class RoleMenu {
         this.prompt = prompt;
 
         this.dbPassword = dbPassword;
+        this.checkoutMenu = new CheckoutMenu(
+                new CheckoutService(dbPassword, BigDecimal.valueOf(20), BigDecimal.valueOf(150)),
+                prompt.scanner()
+        );
     }
 
     /**
@@ -83,31 +92,31 @@ public class RoleMenu {
             List<MenuItem> items = buildItems();
 
             prompt.header(
-                session.role() + " MENU",
-                session
+                    session.role() + " MENU",
+                    session
             );
 
             for (int i = 0; i < items.size(); i++) {
 
                 prompt.option(
-                    i + 1,
-                    items.get(i).label()
+                        i + 1,
+                        items.get(i).label()
                 );
             }
 
             prompt.option(0, "Logout");
 
             int choice = prompt.readChoice(
-                "Your choice: ",
-                0,
-                items.size()
+                    "Your choice: ",
+                    0,
+                    items.size()
             );
 
             if (choice == 0) {
 
                 prompt.success(
-                    "You have logged out. Goodbye, "
-                    + session.fullName() + "!"
+                        "You have logged out. Goodbye, "
+                                + session.fullName() + "!"
                 );
 
                 session = null;
@@ -136,12 +145,12 @@ public class RoleMenu {
         try {
 
             Optional<SessionUser> fresh =
-                authService.refreshSession(session);
+                    authService.refreshSession(session);
 
             if (fresh.isEmpty()) {
 
                 prompt.error(
-                    "Account not found. You have been logged out."
+                        "Account not found. You have been logged out."
                 );
 
                 session = null;
@@ -152,8 +161,8 @@ public class RoleMenu {
             if (fresh.get().role() != session.role()) {
 
                 prompt.info(
-                    "Your role has changed to "
-                    + fresh.get().role()
+                        "Your role has changed to "
+                                + fresh.get().role()
                 );
             }
 
@@ -183,33 +192,33 @@ public class RoleMenu {
         // Customer operations are available to every role.
 
         items.add(new MenuItem(
-            "Browse / Search / Sort Products",
-            () -> notConnected("Catalog", "Arda")
+                "Browse / Search / Sort Products",
+                () -> notConnected("Catalog", "Arda")
         ));
 
         items.add(new MenuItem(
-            "My Shopping Cart",
-            () -> notConnected("Shopping Cart", "Sarp")
+                "My Shopping Cart",
+                () -> notConnected("Shopping Cart", "Sarp")
         ));
 
         items.add(new MenuItem(
-            "Checkout (Cash on Delivery)",
-            () -> notConnected("Checkout", "Eren")
+                "Checkout (Cash on Delivery)",
+                () -> notConnected("Checkout", "Eren")
         ));
 
         items.add(new MenuItem(
-            "My Coupons",
-            () -> notConnected("Coupons", "Eren")
+                "My Coupons",
+                () -> checkoutMenu.showCoupons(session.id())
         ));
 
         items.add(new MenuItem(
-            "Rate a Purchased Product",
-            () -> notConnected("Rating", "Arda")
+                "Rate a Purchased Product",
+                () -> notConnected("Rating", "Arda")
         ));
 
         items.add(new MenuItem(
-            "My Purchase History",
-            () -> notConnected("Purchase History", "Sarp")
+                "My Purchase History",
+                () -> notConnected("Purchase History", "Sarp")
         ));
 
         switch (session.role()) {
@@ -217,51 +226,51 @@ public class RoleMenu {
             case CUSTOMER -> {
 
                 items.add(new MenuItem(
-                    "Seller Application",
-                    this::sellerApplication
+                        "Seller Application",
+                        this::sellerApplication
                 ));
             }
 
             case SELLER -> {
 
                 items.add(new MenuItem(
-                    "My Products (Add / Update / Delete)",
-                    () -> notConnected("Seller Products", "Arda")
+                        "My Products (Add / Update / Delete)",
+                        () -> notConnected("Seller Products", "Arda")
                 ));
 
                 items.add(new MenuItem(
-                    "My Sales History",
-                    () -> notConnected("Sales History", "Sarp")
+                        "My Sales History",
+                        () -> notConnected("Sales History", "Sarp")
                 ));
 
                 items.add(new MenuItem(
-                    "My Seller Statistics",
-                    () -> notConnected("Seller Statistics", "Sarp")
+                        "My Seller Statistics",
+                        () -> notConnected("Seller Statistics", "Sarp")
                 ));
             }
 
             case ADMIN -> {
 
                 items.add(new MenuItem(
-                    "Admin Panel",
-                    this::openAdminPanel
+                        "Admin Panel",
+                        this::openAdminPanel
                 ));
 
                 items.add(new MenuItem(
-                    "System Reports",
-                    this::openReports
+                        "System Reports",
+                        this::openReports
                 ));
 
                 items.add(new MenuItem(
-                    "View All Products",
-                    () -> notConnected("Admin Product List", "Sarp / Arda")
+                        "View All Products",
+                        () -> notConnected("Admin Product List", "Sarp / Arda")
                 ));
             }
         }
 
         items.add(new MenuItem(
-            "Profile Settings",
-            this::openProfile
+                "Profile Settings",
+                this::openProfile
         ));
 
         return items;
@@ -273,8 +282,8 @@ public class RoleMenu {
     private void openProfile() {
 
         new ProfileMenu(
-            accountService,
-            prompt
+                accountService,
+                prompt
         ).show(session);
     }
 
@@ -286,7 +295,7 @@ public class RoleMenu {
         prompt.header("SELLER APPLICATION", session);
 
         Optional<UserProfile> current =
-            accountService.getProfile(session.id());
+                accountService.getProfile(session.id());
 
         if (current.isEmpty()) {
 
@@ -298,14 +307,14 @@ public class RoleMenu {
         UserProfile profile = current.get();
 
         prompt.info(
-            "Application status: "
-            + profile.sellerStatus()
+                "Application status: "
+                        + profile.sellerStatus()
         );
 
         if (profile.role() != Role.CUSTOMER) {
 
             prompt.error(
-                "Only customers can apply to become a seller."
+                    "Only customers can apply to become a seller."
             );
 
             return;
@@ -314,7 +323,7 @@ public class RoleMenu {
         if (profile.sellerStatus() == SellerStatus.PENDING) {
 
             prompt.info(
-                "Your application is waiting for admin review."
+                    "Your application is waiting for admin review."
             );
 
             return;
@@ -323,7 +332,7 @@ public class RoleMenu {
         if (profile.sellerStatus() == SellerStatus.APPROVED) {
 
             prompt.info(
-                "Your application is already approved."
+                    "Your application is already approved."
             );
 
             return;
@@ -332,13 +341,13 @@ public class RoleMenu {
         if (profile.sellerStatus() == SellerStatus.REJECTED) {
 
             prompt.info(
-                "Your previous application was rejected. "
-                + "You may apply again."
+                    "Your previous application was rejected. "
+                            + "You may apply again."
             );
         }
 
         if (!prompt.confirm(
-            "Do you want to apply to become a seller?"
+                "Do you want to apply to become a seller?"
         )) {
 
             prompt.info("Application cancelled.");
@@ -347,12 +356,12 @@ public class RoleMenu {
         }
 
         boolean submitted =
-            accountService.applyForSeller(session.id());
+                accountService.applyForSeller(session.id());
 
         if (submitted) {
 
             prompt.success(
-                "Application submitted successfully."
+                    "Application submitted successfully."
             );
 
             prompt.info("Status: PENDING");
@@ -360,7 +369,7 @@ public class RoleMenu {
         } else {
 
             prompt.error(
-                "Seller application could not be submitted."
+                    "Seller application could not be submitted."
             );
         }
     }
@@ -375,10 +384,10 @@ public class RoleMenu {
         if (admin.isPresent()) {
 
             new AdminMenu(
-                admin.get().id(),
-                admin.get().fullName(),
-                dbPassword,
-                prompt.scanner()
+                    admin.get().id(),
+                    admin.get().fullName(),
+                    dbPassword,
+                    prompt.scanner()
             ).show();
         }
     }
@@ -402,13 +411,13 @@ public class RoleMenu {
     private Optional<SessionUser> requireFreshAdmin() {
 
         Optional<SessionUser> fresh =
-            authService.refreshSession(session);
+                authService.refreshSession(session);
 
         if (fresh.isEmpty()
-            || fresh.get().role() != Role.ADMIN) {
+                || fresh.get().role() != Role.ADMIN) {
 
             prompt.error(
-                "Access denied. ADMIN role is required."
+                    "Access denied. ADMIN role is required."
             );
 
             return Optional.empty();
@@ -426,20 +435,20 @@ public class RoleMenu {
      * @param owner responsible team member
      */
     private void notConnected(
-        String feature,
-        String owner
+            String feature,
+            String owner
     ) {
 
         prompt.info(
-            feature + " is not connected yet."
+                feature + " is not connected yet."
         );
 
         prompt.info(
-            "Responsible team member: " + owner
+                "Responsible team member: " + owner
         );
 
         prompt.info(
-            "Current user ID: " + session.id()
+                "Current user ID: " + session.id()
         );
     }
 }
