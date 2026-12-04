@@ -1,7 +1,6 @@
-
 package edu.khas.cmpe343.cart;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -15,7 +14,7 @@ public class Cart {
      * Creates an empty shopping cart.
      */
     public Cart() {
-        this.items = new HashMap<>();
+        this.items = new LinkedHashMap<>();
     }
 
     /**
@@ -31,7 +30,11 @@ public class Cart {
             );
         }
 
-        items.merge(productId, quantity, Integer::sum);
+        long total = (long) items.getOrDefault(productId, 0) + quantity;
+        if (total > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("The product quantity is too large.");
+        }
+        items.put(productId, (int) total);
     }
 
     /**
@@ -50,7 +53,7 @@ public class Cart {
      * @return a copy of the cart items
      */
     public Map<Integer, Integer> getItems() {
-        return new HashMap<>(items);
+        return new LinkedHashMap<>(items);
     }
 
     /**

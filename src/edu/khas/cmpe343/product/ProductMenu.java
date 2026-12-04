@@ -99,7 +99,8 @@ public class ProductMenu {
                 : ProductRepository.SortDirection.DESCENDING;
     }
 
-    private void rateProduct() {
+    /** Prompts for a product and saves the signed-in user's rating. */
+    public void rateProduct() {
         int productId = input.readInt("Product ID: ", 1, Integer.MAX_VALUE);
         int score = input.readInt("Rating (1-5): ", 1, 5);
 
@@ -115,6 +116,15 @@ public class ProductMenu {
             System.out.println("Could not save the rating: " + error.getMessage());
         } catch (IllegalArgumentException error) {
             System.out.println(error.getMessage());
+        }
+    }
+
+    /** Displays the complete product list for the admin menu. */
+    public void showAllProducts() {
+        try {
+            printProducts(catalogService.listAllForAdmin());
+        } catch (SQLException error) {
+            System.out.println("Could not load products: " + error.getMessage());
         }
     }
 
