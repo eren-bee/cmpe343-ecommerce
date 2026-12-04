@@ -4,7 +4,6 @@ import edu.khas.cmpe343.ui.ConsoleInput;
 
 import java.sql.SQLException;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 
@@ -28,19 +27,19 @@ public final class CheckoutMenu {
      * Shows the price summary and asks the customer to confirm the order.
      *
      * @param customerId the user ID from the session
-     * @param cart product IDs mapped to quantities
-     * @return true if the order completed and the caller can clear the cart
+     * @return true if the order completed and the purchased cart was cleared
      */
-    public boolean showCheckout(int customerId, Map<Integer, Integer> cart) {
-        if (cart.isEmpty()) {
-            System.out.println("Your cart is empty.");
-            return false;
-        }
-
+    public boolean showCheckout(int customerId) {
         try {
             List<Coupon> coupons = service.listAvailableCoupons(customerId);
             Integer couponId = chooseCoupon(coupons);
-            PriceSummary summary = service.quote(customerId, cart, couponId);
+            CheckoutService.CheckoutQuote quote = service.quote(customerId, couponId);
+            PriceSummary summary = quote.summary();
+
+            for (OrderItem item : quote.items()) {
+                System.out.printf("%s x%d: %s%n",
+                        item.productName(), item.quantity(), item.lineTotal());
+            }
 
             System.out.printf("Items including VAT: %s%n", summary.itemsTotal());
             System.out.printf("Shipping: %s%n", summary.shippingFee());
@@ -52,7 +51,7 @@ public final class CheckoutMenu {
                 return false;
             }
 
-            Order order = service.placeOrder(customerId, cart, couponId, summary);
+            Order order = service.placeOrder(customerId, quote);
             System.out.printf("Order #%d completed. You earned a coupon.%n", order.id());
             return true;
         } catch (IllegalArgumentException error) {

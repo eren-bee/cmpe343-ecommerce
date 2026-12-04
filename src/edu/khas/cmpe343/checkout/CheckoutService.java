@@ -1,5 +1,7 @@
 package edu.khas.cmpe343.checkout;
 
+import edu.khas.cmpe343.cart.Cart;
+import edu.khas.cmpe343.cart.CartRepository;
 import edu.khas.cmpe343.config.DatabaseConnection;
 import edu.khas.cmpe343.product.Product;
 import edu.khas.cmpe343.product.ProductRepository;
@@ -11,7 +13,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.TreeMap;
 
 /** Calculates and records cash-on-delivery purchases. */
 public final class CheckoutService {
@@ -19,6 +20,7 @@ public final class CheckoutService {
     private final BigDecimal shippingFee;
     private final BigDecimal freeShippingThreshold;
     private final PricingService pricing = new PricingService();
+    private final CartRepository carts;
     private final OrderRepository orders = new OrderRepository();
     private final CouponRepository coupons = new CouponRepository();
     private final ProductRepository products;
@@ -39,6 +41,7 @@ public final class CheckoutService {
         this.dbPassword = dbPassword;
         this.shippingFee = shippingFee;
         this.freeShippingThreshold = freeShippingThreshold;
+        this.carts = new CartRepository(dbPassword);
         this.products = new ProductRepository(dbPassword);
     }
 
@@ -61,24 +64,21 @@ public final class CheckoutService {
      * Calculates a fresh price summary for confirmation.
      *
      * @param customerId the user ID from the session
-     * @param cart product IDs mapped to desired quantities
      * @param couponId the selected coupon ID, or null without a coupon
-     * @return the price summary to show before confirmation
+     * @return the cart and price summary to show before confirmation
      * @throws SQLException if the database query fails
      * @throws IllegalArgumentException if the cart or coupon is invalid or unavailable
      */
-    public PriceSummary quote(int customerId, Map<Integer, Integer> cart, Integer couponId)
-            throws SQLException {
+    public CheckoutQuote quote(int customerId, Integer couponId) throws SQLException {
         requireCustomer(customerId);
-        Map<Integer, Integer> quantities = validateCart(cart);
 
         try (Connection connection = DatabaseConnection.open(dbPassword)) {
             connection.setAutoCommit(false);
 
             try {
-                CheckoutDetails details = prepare(connection, customerId, quantities, couponId);
+                CheckoutQuote quote = prepare(connection, customerId, couponId);
                 connection.commit();
-                return details.summary();
+                return quote;
             } catch (SQLException | RuntimeException error) {
                 rollback(connection, error);
                 throw error;
@@ -87,31 +87,28 @@ public final class CheckoutService {
     }
 
     /**
-     * Rechecks the confirmed price and records the order, stock and coupons together.
+     * Rechecks the confirmed cart and records the purchase and cart removal together.
      *
      * @param customerId the user ID from the session
-     * @param cart product IDs mapped to desired quantities
-     * @param couponId the selected coupon ID, or null without a coupon
-     * @param confirmedPrice the price summary shown before confirmation
+     * @param confirmedQuote the cart and price shown before confirmation
      * @return the recorded order
      * @throws SQLException if the database operation fails
-     * @throws IllegalArgumentException if the cart, coupon or confirmed price is invalid
+     * @throws IllegalArgumentException if the cart, coupon or confirmed quote is invalid
      */
-    public Order placeOrder(int customerId, Map<Integer, Integer> cart, Integer couponId,
-                            PriceSummary confirmedPrice) throws SQLException {
+    public Order placeOrder(int customerId, CheckoutQuote confirmedQuote) throws SQLException {
         requireCustomer(customerId);
-        Map<Integer, Integer> quantities = validateCart(cart);
-        Objects.requireNonNull(confirmedPrice, "A confirmed price is required.");
+        Objects.requireNonNull(confirmedQuote, "A confirmed checkout quote is required.");
+        Integer couponId = confirmedQuote.couponId();
 
         try (Connection connection = DatabaseConnection.open(dbPassword)) {
             connection.setAutoCommit(false);
 
             try {
-                CheckoutDetails details = prepare(connection, customerId, quantities, couponId);
+                CheckoutQuote details = prepare(connection, customerId, couponId);
 
-                if (!details.summary().equals(confirmedPrice)) {
+                if (!details.equals(confirmedQuote)) {
                     throw new IllegalArgumentException(
-                            "The price has changed. Review the new total before confirming.");
+                            "The cart or price has changed. Review checkout before confirming.");
                 }
 
                 for (OrderItem item : details.items()) {
@@ -127,6 +124,7 @@ public final class CheckoutService {
                     coupons.redeem(connection, couponId, customerId, order.id());
                 }
                 coupons.award(connection, customerId, order.id());
+                carts.clear(connection, customerId, details.items().size());
 
                 connection.commit();
                 return order;
@@ -137,9 +135,13 @@ public final class CheckoutService {
         }
     }
 
-    private CheckoutDetails prepare(Connection connection, int customerId,
-                                    Map<Integer, Integer> quantities, Integer couponId)
+    private CheckoutQuote prepare(Connection connection, int customerId, Integer couponId)
             throws SQLException {
+        Cart cart = carts.findForUpdate(connection, customerId);
+        if (cart.isEmpty()) {
+            throw new IllegalArgumentException("Your cart is empty.");
+        }
+
         Coupon coupon = null;
 
         if (couponId != null) {
@@ -149,10 +151,9 @@ public final class CheckoutService {
 
         List<OrderItem> items = new ArrayList<>();
 
-        for (Map.Entry<Integer, Integer> entry : quantities.entrySet()) {
+        for (Map.Entry<Integer, Integer> entry : cart.getItems().entrySet()) {
             int productId = entry.getKey();
             int quantity = entry.getValue();
-
             Product product = products.findForUpdate(connection, productId)
                     .filter(Product::isActive)
                     .orElseThrow(() -> new IllegalArgumentException(
@@ -181,29 +182,7 @@ public final class CheckoutService {
         PriceSummary summary = pricing.calculateCartSummary(
                 lineTotals, shippingFee, freeShippingThreshold, discount);
 
-        return new CheckoutDetails(items, summary);
-    }
-
-    private static Map<Integer, Integer> validateCart(Map<Integer, Integer> cart) {
-        if (cart == null || cart.isEmpty()) {
-            throw new IllegalArgumentException("The cart is empty.");
-        }
-
-        // Use the same product lock order for every transaction.
-        Map<Integer, Integer> quantities = new TreeMap<>();
-
-        for (Map.Entry<Integer, Integer> entry : cart.entrySet()) {
-            Integer productId = entry.getKey();
-            Integer quantity = entry.getValue();
-
-            if (productId == null || productId <= 0 || quantity == null || quantity <= 0) {
-                throw new IllegalArgumentException("Product IDs and quantities must be positive.");
-            }
-
-            quantities.put(productId, quantity);
-        }
-
-        return quantities;
+        return new CheckoutQuote(items, summary, couponId);
     }
 
     private static void requireCustomer(int customerId) {
@@ -220,6 +199,19 @@ public final class CheckoutService {
         }
     }
 
-    private record CheckoutDetails(List<OrderItem> items, PriceSummary summary) {
+    /**
+     * Describes the exact cart and pricing the customer is asked to confirm.
+     *
+     * @param items the products and quantities priced for checkout
+     * @param summary the amounts shown to the customer
+     * @param couponId the selected coupon ID, or null without a coupon
+     */
+    public record CheckoutQuote(List<OrderItem> items, PriceSummary summary, Integer couponId) {
+        /**
+         * Creates a quote with an immutable snapshot of the priced items.
+         */
+        public CheckoutQuote {
+            items = List.copyOf(items);
+        }
     }
 }

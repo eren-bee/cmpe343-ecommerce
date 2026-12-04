@@ -1,4 +1,3 @@
-
 package edu.khas.cmpe343.menu;
 
 import edu.khas.cmpe343.account.AccountService;
@@ -10,9 +9,13 @@ import edu.khas.cmpe343.account.SessionUser;
 import edu.khas.cmpe343.account.UserProfile;
 
 import edu.khas.cmpe343.admin.AdminMenu;
+import edu.khas.cmpe343.cart.CartMenu;
+import edu.khas.cmpe343.cart.CartRepository;
 import edu.khas.cmpe343.checkout.CheckoutMenu;
 import edu.khas.cmpe343.checkout.CheckoutService;
 import edu.khas.cmpe343.history.HistoryMenu;
+import edu.khas.cmpe343.product.ProductMenu;
+import edu.khas.cmpe343.product.SellerProductMenu;
 import edu.khas.cmpe343.report.ReportMenu;
 
 import java.math.BigDecimal;
@@ -41,6 +44,8 @@ public class RoleMenu {
     private final AccountPrompt prompt;
 
     private final String dbPassword;
+
+    private final CheckoutService checkoutService;
 
     private final CheckoutMenu checkoutMenu;
 
@@ -75,14 +80,12 @@ public class RoleMenu {
 
         this.dbPassword = dbPassword;
 
-        this.checkoutMenu = new CheckoutMenu(
-                new CheckoutService(
-                        dbPassword,
-                        BigDecimal.valueOf(20),
-                        BigDecimal.valueOf(150)
-                ),
-                prompt.scanner()
+        this.checkoutService = new CheckoutService(
+                dbPassword,
+                BigDecimal.valueOf(20),
+                BigDecimal.valueOf(150)
         );
+        this.checkoutMenu = new CheckoutMenu(checkoutService, prompt.scanner());
 
         this.historyMenu = new HistoryMenu(dbPassword);
     }
@@ -203,17 +206,21 @@ public class RoleMenu {
 
         items.add(new MenuItem(
                 "Browse / Search / Sort Products",
-                () -> notConnected("Catalog", "Arda")
+                () -> new ProductMenu(
+                        session.id(),
+                        dbPassword,
+                        prompt.scanner()
+                ).show()
         ));
 
         items.add(new MenuItem(
                 "My Shopping Cart",
-                () -> notConnected("Shopping Cart", "Sarp")
+                this::showCart
         ));
 
         items.add(new MenuItem(
                 "Checkout (Cash on Delivery)",
-                () -> notConnected("Checkout", "Eren")
+                this::openCheckout
         ));
 
         items.add(new MenuItem(
@@ -223,7 +230,11 @@ public class RoleMenu {
 
         items.add(new MenuItem(
                 "Rate a Purchased Product",
-                () -> notConnected("Rating", "Arda")
+                () -> new ProductMenu(
+                        session.id(),
+                        dbPassword,
+                        prompt.scanner()
+                ).rateProduct()
         ));
 
         items.add(new MenuItem(
@@ -245,7 +256,11 @@ public class RoleMenu {
 
                 items.add(new MenuItem(
                         "My Products (Add / Update / Delete)",
-                        () -> notConnected("Seller Products", "Arda")
+                        () -> new SellerProductMenu(
+                                session.id(),
+                                dbPassword,
+                                prompt.scanner()
+                        ).show()
                 ));
 
                 items.add(new MenuItem(
@@ -273,7 +288,7 @@ public class RoleMenu {
 
                 items.add(new MenuItem(
                         "View All Products",
-                        () -> notConnected("Admin Product List", "Sarp / Arda")
+                        this::openAdminProducts
                 ));
             }
         }
@@ -284,6 +299,20 @@ public class RoleMenu {
         ));
 
         return items;
+    }
+
+    /**
+     * Opens the signed-in user's persistent shopping cart.
+     */
+    private void showCart() {
+        new CartMenu(session, new CartRepository(dbPassword), checkoutService, prompt).show();
+    }
+
+    /**
+     * Opens cash-on-delivery checkout for the signed-in user.
+     */
+    private void openCheckout() {
+        checkoutMenu.showCheckout(session.id());
     }
 
     /**
@@ -399,6 +428,13 @@ public class RoleMenu {
                     dbPassword,
                     prompt.scanner()
             ).show();
+        }
+    }
+
+    /** Opens the read-only product list for an authorized admin. */
+    private void openAdminProducts() {
+        if (requireFreshAdmin().isPresent()) {
+            new ProductMenu(session.id(), dbPassword, prompt.scanner()).showAllProducts();
         }
     }
 
