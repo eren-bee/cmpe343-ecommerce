@@ -55,6 +55,57 @@ public class AdminActionRepository {
     }
 
     /**
+     * Checks in the database whether the given user currently has the ADMIN role.
+     *
+     * @param userId the user ID to check
+     * @return true if the user exists and is an administrator
+     * @throws SQLException if a database access error occurs
+     */
+    public boolean isAdmin(int userId) throws SQLException {
+
+        try (Connection conn = DatabaseConnection.open(dbPassword)) {
+            return hasAdminRole(conn, userId);
+        }
+    }
+
+    /**
+     * Reads the role of a user using an existing connection.
+     *
+     * @param conn the open database connection
+     * @param userId the user ID to check
+     * @return true if the user exists and is an administrator
+     * @throws SQLException if a database access error occurs
+     */
+    private boolean hasAdminRole(Connection conn, int userId) throws SQLException {
+
+        String sql = "SELECT role FROM users WHERE id = ?";
+
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setInt(1, userId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && "ADMIN".equals(rs.getString("role"));
+            }
+        }
+    }
+
+    /**
+     * Ensures that the acting user is an administrator inside the current transaction.
+     *
+     * @param conn the transaction connection
+     * @param adminId the acting user's ID
+     * @throws SQLException if a database access error occurs
+     * @throws SecurityException if the user is not an administrator
+     */
+    private void requireAdmin(Connection conn, int adminId) throws SQLException {
+
+        if (!hasAdminRole(conn, adminId)) {
+            throw new SecurityException("Access denied. ADMIN role is required.");
+        }
+    }
+
+    /**
      * Retrieves all registered users in read-only format.
      *
      * @return a list of all users ordered by ID
@@ -199,6 +250,7 @@ public class AdminActionRepository {
      * @param approve true to approve, false to reject
      * @return true if the application was processed; false if the user was not pending
      * @throws SQLException if a database error occurs
+     * @throws SecurityException if the acting user is not an administrator
      */
     public boolean processSellerApplication(
             int adminId, int targetUserId, boolean approve
@@ -218,6 +270,9 @@ public class AdminActionRepository {
             conn.setAutoCommit(false);
 
             try {
+                // Only a current administrator may review applications.
+                requireAdmin(conn, adminId);
+
                 String prevRole;
                 String prevStatus;
 
@@ -272,7 +327,7 @@ public class AdminActionRepository {
                 conn.commit();
                 return true;
 
-            } catch (SQLException e) {
+            } catch (SQLException | RuntimeException e) {
                 rollbackTransaction(conn, e);
                 throw e;
             }
@@ -363,6 +418,9 @@ public class AdminActionRepository {
      * @param adminId the ID of the administrator undoing their own action
      * @return true if an action was reverted; false if no undoable action exists
      * @throws SQLException if a database error occurs
+     * @throws SecurityException if the acting user is not an administrator
+     * @throws IllegalStateException if the target account changed after the action
+     *                               and restoring the old state would be unsafe
      */
     public boolean undoLastAction(int adminId) throws SQLException {
 
@@ -378,11 +436,16 @@ public class AdminActionRepository {
         String updateActionSql = "UPDATE admin_actions SET is_undone = TRUE " +
                 "WHERE id = ? AND is_undone = FALSE";
 
+        String productCountSql = "SELECT COUNT(*) FROM products WHERE seller_id = ?";
+
         try (Connection conn = DatabaseConnection.open(dbPassword)) {
 
             conn.setAutoCommit(false);
 
             try {
+                // Only a current administrator may undo administrative actions.
+                requireAdmin(conn, adminId);
+
                 int actionId;
                 int targetUserId;
                 String actionType;
@@ -438,9 +501,27 @@ public class AdminActionRepository {
                 if (!expectedRole.equals(currentRole)
                         || !expectedStatus.equals(currentStatus)) {
 
-                    throw new SQLException(
+                    throw new IllegalStateException(
                             "Cannot undo: user account has changed since the action."
                     );
+                }
+
+                // An approved seller who already listed products cannot be demoted,
+                // otherwise those products would be left without a managing seller.
+                if (actionType.equals("APPROVE_SELLER")) {
+
+                    try (PreparedStatement countPs = conn.prepareStatement(productCountSql)) {
+
+                        countPs.setInt(1, targetUserId);
+
+                        try (ResultSet rs = countPs.executeQuery()) {
+                            if (rs.next() && rs.getInt(1) > 0) {
+                                throw new IllegalStateException(
+                                        "Cannot undo: the seller has already listed products."
+                                );
+                            }
+                        }
+                    }
                 }
 
                 // Restore the user's previous account state.
@@ -468,7 +549,7 @@ public class AdminActionRepository {
                 conn.commit();
                 return true;
 
-            } catch (SQLException e) {
+            } catch (SQLException | RuntimeException e) {
                 rollbackTransaction(conn, e);
                 throw e;
             }
@@ -480,10 +561,10 @@ public class AdminActionRepository {
      * as a suppressed exception.
      *
      * @param conn the database connection containing the transaction
-     * @param originalException the original SQL exception
+     * @param originalException the original exception that aborted the transaction
      */
     private void rollbackTransaction(
-            Connection conn, SQLException originalException
+            Connection conn, Exception originalException
     ) {
 
         try {

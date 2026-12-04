@@ -17,6 +17,7 @@ import edu.khas.cmpe343.history.HistoryMenu;
 import edu.khas.cmpe343.product.ProductMenu;
 import edu.khas.cmpe343.product.SellerProductMenu;
 import edu.khas.cmpe343.report.ReportMenu;
+import edu.khas.cmpe343.report.SellerStatisticsMenu;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -265,12 +266,12 @@ public class RoleMenu {
 
                 items.add(new MenuItem(
                         "My Sales History",
-                        () -> historyMenu.showSalesHistory(session.id())
+                        this::openSalesHistory
                 ));
 
                 items.add(new MenuItem(
                         "My Seller Statistics",
-                        () -> notConnected("Seller Statistics", "Sarp")
+                        this::openSellerStatistics
                 ));
             }
 
@@ -475,26 +476,49 @@ public class RoleMenu {
     }
 
     /**
-     * Displays a message for modules awaiting team integration.
-     *
-     * @param feature module name
-     * @param owner responsible team member
+     * Opens the signed-in seller's own sales history.
      */
-    private void notConnected(
-            String feature,
-            String owner
-    ) {
+    private void openSalesHistory() {
 
-        prompt.info(
-                feature + " is not connected yet."
-        );
+        if (requireFreshSeller().isPresent()) {
 
-        prompt.info(
-                "Responsible team member: " + owner
-        );
+            historyMenu.showSalesHistory(session.id());
+        }
+    }
 
-        prompt.info(
-                "Current user ID: " + session.id()
-        );
+    /**
+     * Opens the signed-in seller's own statistics.
+     */
+    private void openSellerStatistics() {
+
+        if (requireFreshSeller().isPresent()) {
+
+            new SellerStatisticsMenu(dbPassword).show(session.id());
+        }
+    }
+
+    /**
+     * Verifies current seller authorization using the database.
+     *
+     * @return verified seller session or an empty Optional
+     */
+    private Optional<SessionUser> requireFreshSeller() {
+
+        Optional<SessionUser> fresh =
+                authService.refreshSession(session);
+
+        if (fresh.isEmpty()
+                || fresh.get().role() != Role.SELLER) {
+
+            prompt.error(
+                    "Access denied. SELLER role is required."
+            );
+
+            return Optional.empty();
+        }
+
+        session = fresh.get();
+
+        return fresh;
     }
 }

@@ -46,6 +46,7 @@ public final class HistoryRepository {
                     oi.product_name,
                     oi.quantity,
                     oi.unit_price,
+                    oi.vat_percent,
                     oi.line_total,
                     o.items_total,
                     o.shipping_fee,
@@ -75,6 +76,7 @@ public final class HistoryRepository {
                             result.getString("product_name"),
                             result.getInt("quantity"),
                             result.getBigDecimal("unit_price"),
+                            result.getBigDecimal("vat_percent"),
                             result.getBigDecimal("line_total"),
                             result.getBigDecimal("items_total"),
                             result.getBigDecimal("shipping_fee"),
@@ -106,6 +108,7 @@ public final class HistoryRepository {
                     oi.product_name,
                     oi.quantity,
                     oi.unit_price,
+                    oi.vat_percent,
                     oi.line_total
                 FROM order_items oi
                 JOIN orders o ON oi.order_id = o.id
@@ -133,6 +136,7 @@ public final class HistoryRepository {
                             result.getString("product_name"),
                             result.getInt("quantity"),
                             result.getBigDecimal("unit_price"),
+                            result.getBigDecimal("vat_percent"),
                             result.getBigDecimal("line_total")
                     ));
                 }
@@ -149,8 +153,9 @@ public final class HistoryRepository {
      * @param createdAt the order creation time
      * @param productName the purchased product name
      * @param quantity the purchased quantity
-     * @param unitPrice the price per unit
-     * @param lineTotal the total amount for this product
+     * @param unitPrice the price per unit before VAT
+     * @param vatPercent the VAT rate applied at checkout, as a percentage
+     * @param lineTotal the VAT-inclusive total amount for this product
      * @param itemsTotal the total amount of all items in the order
      * @param shippingFee the shipping fee
      * @param discount the applied discount
@@ -162,6 +167,7 @@ public final class HistoryRepository {
             String productName,
             int quantity,
             BigDecimal unitPrice,
+            BigDecimal vatPercent,
             BigDecimal lineTotal,
             BigDecimal itemsTotal,
             BigDecimal shippingFee,
@@ -178,8 +184,9 @@ public final class HistoryRepository {
      * @param customerName the purchasing customer's name
      * @param productName the sold product name
      * @param quantity the sold quantity
-     * @param unitPrice the price per unit
-     * @param lineTotal the total amount for this product
+     * @param unitPrice the price per unit before VAT
+     * @param vatPercent the VAT rate applied at checkout, as a percentage
+     * @param lineTotal the VAT-inclusive total amount for this product
      */
     public record SalesHistoryEntry(
             int orderId,
@@ -188,6 +195,7 @@ public final class HistoryRepository {
             String productName,
             int quantity,
             BigDecimal unitPrice,
+            BigDecimal vatPercent,
             BigDecimal lineTotal
     ) {
     }
