@@ -412,3 +412,9 @@ WHERE seller.username = 'sell'
       AND existing_product.name = seed.name
       AND existing_product.category = seed.category
 );
+-- Run this script as a local MySQL administrator.
+CREATE USER IF NOT EXISTS 'myuser'@'localhost' IDENTIFIED BY '1234';
+
+GRANT SELECT, INSERT, UPDATE ON cmpe343.* TO 'myuser'@'localhost';
+GRANT DELETE ON cmpe343.cart_items TO 'myuser'@'localhost';
+
