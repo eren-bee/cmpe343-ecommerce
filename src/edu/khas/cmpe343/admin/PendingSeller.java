@@ -24,22 +24,38 @@ public class PendingSeller {
         this.sellerStatus = sellerStatus;
     }
 
-    /** @return the applicant's user ID */
+    /**
+     * Returns the applicant's user ID.
+     *
+     * @return the applicant's user ID
+     */
     public int getId() {
         return id;
     }
 
-    /** @return the applicant's username */
+    /**
+     * Returns the applicant's login username.
+     *
+     * @return the applicant's username
+     */
     public String getUsername() {
         return username;
     }
 
-    /** @return the applicant's full name */
+    /**
+     * Returns the applicant's full name.
+     *
+     * @return the applicant's full name
+     */
     public String getFullName() {
         return fullName;
     }
 
-    /** @return the seller application status */
+    /**
+     * Returns the applicant's current seller status.
+     *
+     * @return the seller application status
+     */
     public String getSellerStatus() {
         return sellerStatus;
     }

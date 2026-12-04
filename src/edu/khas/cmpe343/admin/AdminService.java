@@ -1,3 +1,4 @@
+
 package edu.khas.cmpe343.admin;
 
 import java.sql.SQLException;
@@ -7,6 +8,7 @@ import java.util.List;
  * Service layer providing business logic for administrative operations.
  */
 public class AdminService {
+
     private final AdminActionRepository repository;
 
     /**
@@ -20,77 +22,145 @@ public class AdminService {
 
     /**
      * Retrieves the full name of the given admin user.
-     *
-     * @param adminId the administrator's user ID
-     * @return the full name of the administrator
-     * @throws SQLException if a database error occurs
      */
     public String getAdminFullName(int adminId) throws SQLException {
+        validateId(adminId, "Admin ID");
         return repository.findUserFullNameById(adminId);
     }
 
     /**
-     * Retrieves all registered users in read-only mode.
-     *
-     * @return a list of all users
-     * @throws SQLException if a database error occurs
+     * Retrieves all registered users.
      */
     public List<UserSummary> getAllUsers() throws SQLException {
         return repository.findAllUsers();
     }
 
     /**
-     * Retrieves all pending seller applications.
-     *
-     * @return a list of pending seller applications
-     * @throws SQLException if a database error occurs
+     * Retrieves users filtered by role.
      */
-    public List<PendingSeller> getPendingSellers() throws SQLException {
+    public List<UserSummary> getUsersByRole(String role)
+            throws SQLException {
+
+        if (role == null || role.trim().isEmpty()) {
+            throw new IllegalArgumentException("Role cannot be empty.");
+        }
+
+        String normalizedRole = role.trim().toUpperCase();
+
+        if (!normalizedRole.equals("CUSTOMER")
+                && !normalizedRole.equals("SELLER")
+                && !normalizedRole.equals("ADMIN")) {
+
+            throw new IllegalArgumentException("Invalid user role.");
+        }
+
+        return repository.findUsersByRole(normalizedRole);
+    }
+
+    /**
+     * Searches users by username or full name.
+     */
+    public List<UserSummary> searchUsers(String keyword)
+            throws SQLException {
+
+        if (keyword == null || keyword.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Search keyword cannot be empty."
+            );
+        }
+
+        return repository.searchUsers(keyword.trim());
+    }
+
+    /**
+     * Retrieves all pending seller applications.
+     */
+    public List<PendingSeller> getPendingSellers()
+            throws SQLException {
+
         return repository.findPendingSellers();
     }
 
     /**
      * Approves a pending seller application.
-     *
-     * @param adminId      the ID of the approving administrator
-     * @param targetUserId the ID of the applicant user
-     * @return true if approved successfully
-     * @throws SQLException if a database error occurs
      */
-    public boolean approveSeller(int adminId, int targetUserId) throws SQLException {
-        return repository.processSellerApplication(adminId, targetUserId, true);
+    public boolean approveSeller(int adminId, int targetUserId)
+            throws SQLException {
+
+        validateId(adminId, "Admin ID");
+        validateId(targetUserId, "Target user ID");
+
+        if (adminId == targetUserId) {
+            throw new IllegalArgumentException(
+                    "An administrator cannot approve their own account."
+            );
+        }
+
+        return repository.processSellerApplication(
+                adminId, targetUserId, true
+        );
     }
 
     /**
      * Rejects a pending seller application.
-     *
-     * @param adminId      the ID of the rejecting administrator
-     * @param targetUserId the ID of the applicant user
-     * @return true if rejected successfully
-     * @throws SQLException if a database error occurs
      */
-    public boolean rejectSeller(int adminId, int targetUserId) throws SQLException {
-        return repository.processSellerApplication(adminId, targetUserId, false);
+    public boolean rejectSeller(int adminId, int targetUserId)
+            throws SQLException {
+
+        validateId(adminId, "Admin ID");
+        validateId(targetUserId, "Target user ID");
+
+        if (adminId == targetUserId) {
+            throw new IllegalArgumentException(
+                    "An administrator cannot reject their own account."
+            );
+        }
+
+        return repository.processSellerApplication(
+                adminId, targetUserId, false
+        );
     }
 
     /**
      * Retrieves the full audit history of administrative actions.
-     *
-     * @return a list of action log entries
-     * @throws SQLException if a database error occurs
      */
-    public List<AdminActionLog> getActionHistory() throws SQLException {
+    public List<AdminActionLog> getActionHistory()
+            throws SQLException {
+
         return repository.findAllActions();
     }
 
     /**
-     * Undoes the most recent action performed by the specified administrator.
-     *
-     * @param adminId the ID of the administrator
-     * @return true if an action was reverted
-     * @throws SQLException if a database error occurs
+     * Retrieves the most recent undoable action performed by an admin.
      */
-    public boolean undoLastAction(int adminId) throws SQLException {
+    public AdminActionLog getLastUndoableAction(int adminId)
+            throws SQLException {
+
+        validateId(adminId, "Admin ID");
+
+        return repository.findLastUndoableAction(adminId);
+    }
+
+    /**
+     * Undoes the most recent action performed by an admin.
+     */
+    public boolean undoLastAction(int adminId)
+            throws SQLException {
+
+        validateId(adminId, "Admin ID");
+
         return repository.undoLastAction(adminId);
+    }
+
+    /**
+     * Validates that an ID is a positive integer.
+     */
+    private void validateId(int id, String fieldName) {
+
+        if (id <= 0) {
+            throw new IllegalArgumentException(
+                    fieldName + " must be greater than zero."
+            );
+        }
     }
 }
