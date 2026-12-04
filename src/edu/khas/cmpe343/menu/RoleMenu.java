@@ -12,6 +12,7 @@ import edu.khas.cmpe343.account.UserProfile;
 import edu.khas.cmpe343.admin.AdminMenu;
 import edu.khas.cmpe343.checkout.CheckoutMenu;
 import edu.khas.cmpe343.checkout.CheckoutService;
+import edu.khas.cmpe343.history.HistoryMenu;
 import edu.khas.cmpe343.report.ReportMenu;
 
 import java.math.BigDecimal;
@@ -43,6 +44,8 @@ public class RoleMenu {
 
     private final CheckoutMenu checkoutMenu;
 
+    private final HistoryMenu historyMenu;
+
     private SessionUser session;
 
     /**
@@ -71,10 +74,17 @@ public class RoleMenu {
         this.prompt = prompt;
 
         this.dbPassword = dbPassword;
+
         this.checkoutMenu = new CheckoutMenu(
-                new CheckoutService(dbPassword, BigDecimal.valueOf(20), BigDecimal.valueOf(150)),
+                new CheckoutService(
+                        dbPassword,
+                        BigDecimal.valueOf(20),
+                        BigDecimal.valueOf(150)
+                ),
                 prompt.scanner()
         );
+
+        this.historyMenu = new HistoryMenu(dbPassword);
     }
 
     /**
@@ -218,7 +228,7 @@ public class RoleMenu {
 
         items.add(new MenuItem(
                 "My Purchase History",
-                () -> notConnected("Purchase History", "Sarp")
+                () -> historyMenu.showPurchaseHistory(session.id())
         ));
 
         switch (session.role()) {
@@ -240,7 +250,7 @@ public class RoleMenu {
 
                 items.add(new MenuItem(
                         "My Sales History",
-                        () -> notConnected("Sales History", "Sarp")
+                        () -> historyMenu.showSalesHistory(session.id())
                 ));
 
                 items.add(new MenuItem(
