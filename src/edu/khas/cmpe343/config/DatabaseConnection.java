@@ -10,7 +10,8 @@ public class DatabaseConnection {
     public DatabaseConnection() {
     }
 
-    private static final String URL = "jdbc:mysql://localhost:3306/cmpe343";
+    private static final String PORT = System.getProperty("cmpe343.db.port", "3306");
+    private static final String URL = "jdbc:mysql://localhost:" + PORT + "/cmpe343";
     private static final String USER = "myuser";
 
     /**
@@ -21,6 +22,23 @@ public class DatabaseConnection {
      * @throws SQLException if the connection fails
      */
     public static Connection open(String password) throws SQLException {
-        return DriverManager.getConnection(URL, USER, password);
+        return DriverManager.getConnection(URL + "?connectTimeout=5000", USER, password);
+    }
+
+    /**
+     * Verifies connectivity and the presence of the store tables before login.
+     *
+     * @param password application database password
+     * @throws SQLException if the user cannot access the required tables
+     */
+    public static void verify(String password) throws SQLException {
+        String[] tables = {"users", "seller_profiles", "products", "cart_items", "orders",
+                "order_items", "ratings", "coupons", "profile_changes", "admin_actions"};
+        try (Connection connection = open(password);
+             var statement = connection.createStatement()) {
+            for (String table : tables) {
+                statement.executeQuery("SELECT 1 FROM " + table + " LIMIT 0").close();
+            }
+        }
     }
 }
