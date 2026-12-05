@@ -148,7 +148,9 @@ public class ProfileHistoryRepository {
 
         String sql =
             "UPDATE profile_changes "
-            + "SET undone_at = CURRENT_TIMESTAMP "
+            + "SET undone_at = CURRENT_TIMESTAMP, "
+            + "old_value = CASE WHEN field_name = 'PASSWORD' THEN NULL ELSE old_value END, "
+            + "new_value = CASE WHEN field_name = 'PASSWORD' THEN '' ELSE new_value END "
             + "WHERE id = ? "
             + "AND user_id = ? "
             + "AND undone_at IS NULL";

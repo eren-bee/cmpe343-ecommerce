@@ -104,6 +104,8 @@ public class AuthService {
      * @param surname user's surname
      * @param email user's email address
      * @param password requested password
+     * @param applyForSeller whether to submit an application during registration
+     * @param storeName store name for a seller application
      * @return registration result
      * @throws DataAccessException if a database error occurs
      */
@@ -112,7 +114,9 @@ public class AuthService {
         String name,
         String surname,
         String email,
-        char[] password
+        char[] password,
+        boolean applyForSeller,
+        String storeName
     ) {
 
         String cleanUsername = trim(username);
@@ -122,7 +126,7 @@ public class AuthService {
         String cleanSurname = trim(surname);
 
         String cleanEmail = trim(email);
-
+        String cleanStoreName = trim(storeName);
         Optional<String> validationError =
             InputValidator.username(cleanUsername)
 
@@ -137,6 +141,8 @@ public class AuthService {
             .or(() -> InputValidator.email(
                 cleanEmail
             ))
+
+            .or(() -> applyForSeller ? InputValidator.storeName(cleanStoreName) : Optional.empty())
 
             .or(() -> InputValidator.newPassword(
                 password
@@ -178,7 +184,7 @@ public class AuthService {
                     );
                 }
 
-                users.insert(
+                int userId = users.insert(
                     connection,
                     cleanUsername,
                     passwordHash,
@@ -186,14 +192,15 @@ public class AuthService {
                     cleanSurname,
                     cleanEmail,
                     Role.CUSTOMER,
-                    SellerStatus.NONE
+                    applyForSeller ? SellerStatus.PENDING : SellerStatus.NONE
                 );
 
-                return OperationResult.ok(
-                    "Registration successful. "
-                    + "You can now log in as '"
-                    + cleanUsername + "'."
-                );
+                if (applyForSeller) {
+                    users.insertSellerProfile(connection, userId, cleanStoreName);
+                }
+                return OperationResult.ok("Registration successful. "
+                        + (applyForSeller ? "Your seller application is pending review. " : "")
+                        + "You can now log in as '" + cleanUsername + "'.");
             });
 
         } catch (SQLException exception) {
@@ -286,4 +293,3 @@ public class AuthService {
             : value.trim();
     }
 }
- 

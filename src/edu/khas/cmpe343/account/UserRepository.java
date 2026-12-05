@@ -271,6 +271,16 @@ public class UserRepository {
         );
     }
 
+    void insertSellerProfile(Connection connection, int userId, String storeName)
+            throws SQLException {
+        String sql = "INSERT INTO seller_profiles (user_id, store_name) VALUES (?, ?)";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, userId);
+            statement.setString(2, storeName);
+            statement.executeUpdate();
+        }
+    }
+
     /**
      * Updates an editable profile field.
      *
@@ -295,6 +305,9 @@ public class UserRepository {
 
             case EMAIL ->
                 "UPDATE users SET email = ? WHERE id = ?";
+
+            case PASSWORD ->
+                "UPDATE users SET password_hash = ? WHERE id = ?";
 
             case NAME ->
                 "UPDATE users SET name = ?, "

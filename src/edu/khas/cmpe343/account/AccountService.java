@@ -258,9 +258,9 @@ public class AccountService {
                     );
                 }
 
-                return OperationResult.ok(
-                    "Password changed successfully."
-                );
+                history.insert(connection, userId, ProfileField.PASSWORD,
+                    storedHash.get(), newPasswordHash);
+                return OperationResult.ok("Password changed successfully.");
             });
 
         } catch (SQLException exception) {
@@ -284,7 +284,7 @@ public class AccountService {
 
         try {
 
-            return db.read(
+            Optional<ProfileChange> change = db.read(
                 connection -> history.findLatestUndoable(
                     connection,
                     userId,
@@ -292,6 +292,10 @@ public class AccountService {
                 )
             );
 
+            return change.map(value -> value.field() == ProfileField.PASSWORD
+                ? new ProfileChange(value.id(), value.userId(), value.field(),
+                    null, null, value.changedAt())
+                : value);
         } catch (SQLException exception) {
 
             throw new DataAccessException(
@@ -306,11 +310,13 @@ public class AccountService {
      *
      * @param userId ID of the logged-in user
      * @param changeId ID of the confirmed profile change
+     * @param currentPassword current password, required for password undo
      * @return undo operation result
      */
     public OperationResult undoChange(
         int userId,
-        int changeId
+        int changeId,
+        char[] currentPassword
     ) {
 
         try {
@@ -351,8 +357,10 @@ public class AccountService {
 
                 UserProfile profile = currentProfile.get();
 
-                String currentValue =
-                    profile.valueOf(change.field());
+                boolean passwordChange = change.field() == ProfileField.PASSWORD;
+                String currentValue = passwordChange
+                    ? users.findPasswordHash(connection, userId).orElse(null)
+                    : profile.valueOf(change.field());
 
                 if (!Objects.equals(
                     currentValue,
@@ -365,6 +373,9 @@ public class AccountService {
                     );
                 }
 
+                if (passwordChange && !PasswordUtil.verify(currentPassword, currentValue)) {
+                    return OperationResult.fail("Current password is incorrect.");
+                }
                 String restoreValue = change.oldValue();
 
                 if (change.field() != ProfileField.EMAIL

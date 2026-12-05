@@ -1,6 +1,7 @@
 
 package edu.khas.cmpe343.account;
 
+import java.text.Normalizer;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -9,14 +10,20 @@ import java.util.regex.Pattern;
  */
 public final class InputValidator {
 
+    /** Minimum username length. */
     public static final int USERNAME_MIN = 3;
+    /** Maximum username length. */
     public static final int USERNAME_MAX = 30;
 
+    /** Maximum first name or surname length. */
     public static final int NAME_MAX = 50;
 
+    /** Maximum email length. */
     public static final int EMAIL_MAX = 100;
 
+    /** Minimum new password length. */
     public static final int PASSWORD_MIN = 8;
+    /** Maximum new password length. */
     public static final int PASSWORD_MAX = 64;
 
     private static final Pattern USERNAME =
@@ -60,11 +67,12 @@ public final class InputValidator {
             );
         }
 
-        if (!USERNAME.matcher(username).matches()) {
+        if (!USERNAME.matcher(username).matches()
+                || username.codePoints().noneMatch(Character::isLetterOrDigit)) {
 
             return Optional.of(
                 "Username may contain only English letters, "
-                + "digits, underscores and dots."
+                + "digits, underscores and dots, with at least one letter or digit."
             );
         }
 
@@ -105,6 +113,39 @@ public final class InputValidator {
             );
         }
 
+        return Optional.empty();
+    }
+
+    /**
+     * Checks the name accepted by both product forms and the catalog service.
+     *
+     * @param value entered product name
+     * @return an error message or an empty Optional
+     */
+    public static Optional<String> productName(String value) {
+        return displayName(value, "Product name", 1, 150);
+    }
+
+    /**
+     * Checks the store name supplied with a seller application.
+     *
+     * @param value entered store name
+     * @return an error message or an empty Optional
+     */
+    public static Optional<String> storeName(String value) {
+        return displayName(value, "Store name", 2, 100);
+    }
+
+    private static Optional<String> displayName(String value, String field, int min, int max) {
+        if (value == null || value.isBlank()
+                || value.codePointCount(0, value.length()) < min
+                || value.codePointCount(0, value.length()) > max) {
+            return Optional.of(field + " must be " + min + "-" + max + " characters long.");
+        }
+        String normalized = Normalizer.normalize(value, Normalizer.Form.NFC);
+        if (!normalized.codePoints().allMatch(c -> c == ' ' || Character.isLetterOrDigit(c))) {
+            return Optional.of(field + " may contain only letters, digits and spaces.");
+        }
         return Optional.empty();
     }
 
@@ -220,6 +261,7 @@ public final class InputValidator {
             case SURNAME -> personName(value, "Surname");
 
             case EMAIL -> email(value);
+            case PASSWORD -> Optional.of("Use the change password option.");
         };
     }
 

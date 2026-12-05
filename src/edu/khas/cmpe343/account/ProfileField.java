@@ -16,7 +16,10 @@ public enum ProfileField {
     SURNAME("Surname"),
 
     /** The email address of the user. */
-    EMAIL("E-mail");
+    EMAIL("E-mail"),
+
+    /** A password changed through the dedicated password flow. */
+    PASSWORD("Password");
 
     private final String label;
 

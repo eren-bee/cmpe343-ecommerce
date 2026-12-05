@@ -8,6 +8,7 @@ import edu.khas.cmpe343.account.ProfileChange;
 import edu.khas.cmpe343.account.ProfileField;
 import edu.khas.cmpe343.account.SessionUser;
 import edu.khas.cmpe343.account.UserProfile;
+import edu.khas.cmpe343.ui.ConsoleTheme;
 
 import java.util.Arrays;
 import java.util.Optional;
@@ -45,6 +46,7 @@ public class ProfileMenu {
     public void show(SessionUser session) {
 
         while (true) {
+            ConsoleTheme.clearScreen();
 
             try {
 
@@ -78,6 +80,10 @@ public class ProfileMenu {
                     "Your choice: ", 0, 7
                 );
 
+                if (choice == 0) {
+                    return;
+                }
+                ConsoleTheme.clearScreen();
                 switch (choice) {
 
                     case 1 -> viewProfile(profile);
@@ -102,15 +108,13 @@ public class ProfileMenu {
 
                     case 7 -> undoChange(profile.id());
 
-                    case 0 -> {
-                        return;
-                    }
                 }
+                prompt.waitForBack();
 
             } catch (DataAccessException exception) {
 
                 prompt.error(exception.getMessage());
-
+                prompt.waitForBack();
                 return;
             }
         }
@@ -291,15 +295,10 @@ public class ProfileMenu {
             "Field: " + change.field().label()
         );
 
-        prompt.info(
-            "Current value: "
-            + displayValue(change.newValue())
-        );
-
-        prompt.info(
-            "Previous value: "
-            + displayValue(change.oldValue())
-        );
+        if (change.field() != ProfileField.PASSWORD) {
+            prompt.info("Current value: " + displayValue(change.newValue()));
+            prompt.info("Previous value: " + displayValue(change.oldValue()));
+        }
 
         prompt.info(
             "Changed at: " + change.changedAt()
@@ -312,13 +311,14 @@ public class ProfileMenu {
             return;
         }
 
-        OperationResult result =
-            accountService.undoChange(
-                userId,
-                change.id()
-            );
-
-        displayResult(result);
+        char[] currentPassword = change.field() == ProfileField.PASSWORD
+            ? prompt.readPassword("Current password: ")
+            : new char[0];
+        try {
+            displayResult(accountService.undoChange(userId, change.id(), currentPassword));
+        } finally {
+            Arrays.fill(currentPassword, '\0');
+        }
     }
 
     /**

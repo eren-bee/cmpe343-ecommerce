@@ -40,6 +40,7 @@ public record UserProfile(
             case NAME -> name;
             case SURNAME -> surname;
             case EMAIL -> email;
+            case PASSWORD -> throw new IllegalArgumentException("Password is not a visible profile value.");
         };
     }
 
