@@ -6,6 +6,10 @@ import java.util.Arrays;
 
 /** Checks whether Java can connect to the project database. */
 public class DatabaseConnectionCheck {
+    /** Creates the command-line database connection checker. */
+    public DatabaseConnectionCheck() {
+    }
+
     /**
      * Reads the MySQL password and runs a test query.
      *

@@ -18,6 +18,8 @@ public record Order(
         PriceSummary priceSummary
 ) {
     /**
+     * Returns the amount due after shipping and discounts.
+     *
      * @return the final amount to pay
      */
     public BigDecimal total() {

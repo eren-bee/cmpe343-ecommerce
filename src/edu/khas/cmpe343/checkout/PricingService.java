@@ -6,6 +6,10 @@ import java.util.List;
 
 /** Calculates prices for cart and checkout screens. */
 public class PricingService {
+    /** Creates a stateless service for cart and checkout pricing. */
+    public PricingService() {
+    }
+
     /**
      * Calculates the VAT-inclusive total for one cart line.
      *
