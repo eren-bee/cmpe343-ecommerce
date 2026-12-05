@@ -17,6 +17,10 @@ public record SessionUser(
 
     /**
      * Validates the session information.
+     *
+     * @param id unique user ID
+     * @param fullName user's first name and surname
+     * @param role user's current role
      */
     public SessionUser {
 

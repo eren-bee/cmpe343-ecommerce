@@ -6,8 +6,11 @@ package edu.khas.cmpe343.account;
  */
 public enum Role {
 
+    /** Shops and can apply for seller privileges. */
     CUSTOMER,
+    /** Shops and manages own products. */
     SELLER,
+    /** Reviews applications and views system data. */
     ADMIN;
 
     /**

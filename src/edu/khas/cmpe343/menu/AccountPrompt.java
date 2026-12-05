@@ -4,6 +4,7 @@ package edu.khas.cmpe343.menu;
 import edu.khas.cmpe343.account.SessionUser;
 
 import java.util.Locale;
+import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 /**
@@ -11,11 +12,17 @@ import java.util.Scanner;
  */
 public class AccountPrompt {
 
+    /** Resets terminal styling. */
     public static final String RESET = "\u001B[0m";
+    /** Applies bold styling. */
     public static final String BOLD = "\u001B[1m";
+    /** Styles errors. */
     public static final String RED = "\u001B[31m";
+    /** Styles success messages. */
     public static final String GREEN = "\u001B[32m";
+    /** Styles input prompts. */
     public static final String YELLOW = "\u001B[33m";
+    /** Styles headings and information. */
     public static final String CYAN = "\u001B[36m";
 
     private final Scanner scanner;
@@ -84,16 +91,28 @@ public class AccountPrompt {
         }
     }
 
+    /** Keeps the current page visible until the user chooses Back. */
+    public void waitForBack() {
+        readChoice("\n0) Back: ", 0, 0);
+    }
+
     /**
-     * Reads password characters using the shared scanner.
+     * Reads a hidden password in a terminal or reads redirected test input.
      *
      * @param prompt password input message
      * @return entered password characters
      */
     public char[] readPassword(String prompt) {
 
-        System.out.print(YELLOW + prompt + RESET);
-
+        var console = System.console();
+        if (console != null) {
+            char[] password = console.readPassword("%s", YELLOW + prompt + RESET);
+            if (password == null) {
+                throw new NoSuchElementException();
+            }
+            return password;
+        }
+        System.out.print(prompt);
         return scanner.nextLine().toCharArray();
     }
 

@@ -6,9 +6,13 @@ package edu.khas.cmpe343.account;
  */
 public enum SellerStatus {
 
+    /** No application submitted. */
     NONE,
+    /** Waiting for an administrator. */
     PENDING,
+    /** Seller privileges granted. */
     APPROVED,
+    /** Application declined. */
     REJECTED;
 
     /**
