@@ -6,6 +6,10 @@ import java.sql.SQLException;
 
 /** Opens a connection to the local project database. */
 public class DatabaseConnection {
+    /** Creates the database connection helper. */
+    public DatabaseConnection() {
+    }
+
     private static final String URL = "jdbc:mysql://localhost:3306/cmpe343";
     private static final String USER = "myuser";
 
