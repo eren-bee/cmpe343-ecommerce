@@ -138,6 +138,17 @@ WHERE NOT EXISTS (
     SELECT 1 FROM users WHERE username = 'sell'
 );
 
+-- Create the demo seller's store profile if it is missing.
+INSERT INTO seller_profiles (user_id, store_name)
+SELECT u.id, 'Mehmet Store'
+FROM users AS u
+WHERE u.username = 'sell'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM seller_profiles AS sp
+      WHERE sp.user_id = u.id
+  );
+
 
 -- Create the demo admin account
 INSERT INTO users (
