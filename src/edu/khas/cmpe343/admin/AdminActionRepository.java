@@ -221,8 +221,12 @@ public class AdminActionRepository {
 
         List<PendingSeller> list = new ArrayList<>();
 
-        String sql = "SELECT id, username, full_name, seller_status " +
-                "FROM users WHERE seller_status = 'PENDING'";
+        String sql = """
+                SELECT u.id, u.username, u.full_name, u.seller_status, sp.store_name
+                FROM users u LEFT JOIN seller_profiles sp ON sp.user_id = u.id
+                WHERE u.seller_status = 'PENDING'
+                ORDER BY u.id
+                """;
 
         try (Connection conn = DatabaseConnection.open(dbPassword);
              PreparedStatement ps = conn.prepareStatement(sql);
@@ -233,7 +237,8 @@ public class AdminActionRepository {
                         rs.getInt("id"),
                         rs.getString("username"),
                         rs.getString("full_name"),
-                        rs.getString("seller_status")
+                        rs.getString("seller_status"),
+                        rs.getString("store_name")
                 ));
             }
         }
@@ -416,13 +421,14 @@ public class AdminActionRepository {
      * by the specified admin.
      *
      * @param adminId the ID of the administrator undoing their own action
+     * @param confirmedActionId the action shown to the administrator
      * @return true if an action was reverted; false if no undoable action exists
      * @throws SQLException if a database error occurs
      * @throws SecurityException if the acting user is not an administrator
      * @throws IllegalStateException if the target account changed after the action
      *                               and restoring the old state would be unsafe
      */
-    public boolean undoLastAction(int adminId) throws SQLException {
+    public boolean undoLastAction(int adminId, int confirmedActionId) throws SQLException {
 
         String findSql = "SELECT id, target_user_id, action_type, " +
                 "previous_role, previous_status FROM admin_actions " +
@@ -436,7 +442,8 @@ public class AdminActionRepository {
         String updateActionSql = "UPDATE admin_actions SET is_undone = TRUE " +
                 "WHERE id = ? AND is_undone = FALSE";
 
-        String productCountSql = "SELECT COUNT(*) FROM products WHERE seller_id = ?";
+        String latestTargetActionSql = "SELECT id FROM admin_actions " +
+                "WHERE target_user_id = ? AND is_undone = FALSE ORDER BY id DESC LIMIT 1 FOR UPDATE";
 
         try (Connection conn = DatabaseConnection.open(dbPassword)) {
 
@@ -465,6 +472,10 @@ public class AdminActionRepository {
                         }
 
                         actionId = rs.getInt("id");
+                        if (actionId != confirmedActionId) {
+                            conn.rollback();
+                            return false;
+                        }
                         targetUserId = rs.getInt("target_user_id");
                         actionType = rs.getString("action_type");
                         prevRole = rs.getString("previous_role");
@@ -491,7 +502,16 @@ public class AdminActionRepository {
                     }
                 }
 
-                // Verify that the user's state has not changed since the action.
+                // Check the exact decision while holding the applicant's row lock.
+                try (PreparedStatement latest = conn.prepareStatement(latestTargetActionSql)) {
+                    latest.setInt(1, targetUserId);
+                    try (ResultSet rs = latest.executeQuery()) {
+                        if (!rs.next() || rs.getInt(1) != actionId) {
+                            conn.rollback();
+                            return false;
+                        }
+                    }
+                }
                 String expectedRole = actionType.equals("APPROVE_SELLER")
                         ? "SELLER" : prevRole;
 
@@ -504,24 +524,6 @@ public class AdminActionRepository {
                     throw new IllegalStateException(
                             "Cannot undo: user account has changed since the action."
                     );
-                }
-
-                // An approved seller who already listed products cannot be demoted,
-                // otherwise those products would be left without a managing seller.
-                if (actionType.equals("APPROVE_SELLER")) {
-
-                    try (PreparedStatement countPs = conn.prepareStatement(productCountSql)) {
-
-                        countPs.setInt(1, targetUserId);
-
-                        try (ResultSet rs = countPs.executeQuery()) {
-                            if (rs.next() && rs.getInt(1) > 0) {
-                                throw new IllegalStateException(
-                                        "Cannot undo: the seller has already listed products."
-                                );
-                            }
-                        }
-                    }
                 }
 
                 // Restore the user's previous account state.

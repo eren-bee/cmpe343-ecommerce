@@ -198,17 +198,19 @@ public class AdminService {
      * undone only once.
      *
      * @param adminId the administrator's user ID
+     * @param confirmedActionId decision displayed before confirmation
      * @return true if an action was undone; false if there is nothing to undo
      * @throws SQLException if a database access error occurs
      * @throws SecurityException if the acting user is not an administrator
      * @throws IllegalStateException if the target account changed and cannot be restored safely
      */
-    public boolean undoLastAction(int adminId)
+    public boolean undoLastAction(int adminId, int confirmedActionId)
             throws SQLException {
 
         validateId(adminId, "Admin ID");
 
-        return repository.undoLastAction(adminId);
+        validateId(confirmedActionId, "Confirmed action ID");
+        return repository.undoLastAction(adminId, confirmedActionId);
     }
 
     /**
