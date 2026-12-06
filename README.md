@@ -102,30 +102,48 @@ Run the database setup command:
 Enter the MySQL root password.
 
 ## 8. Running the Application
-Option A - Using Intellij IDEA
-1. Open the project in Intellij IDEA.
-2. Load Maven dependencies.
-3. Make sure MySQL is running.
-4. Run Main.java
-5. Enter the database password.
-   Option B   Using Powershell
-   After database setup, run:
-   .\start.ps1 
-   Enter the database application password when prompted.
 
+Make sure MySQL Server is running on `localhost:3306` and the database has been set up as described in Section 7.
 
-Option C   Using Maven
-Build the project:
+### Option A - Using PowerShell
 
-```bash
+Open PowerShell in the extracted project folder containing `start.ps1` and run:
+
+```powershell
+.\start.ps1
+```
+
+Use `.\start.ps1 -Setup` for the first-time setup described in Section 7. The setup command also launches the application after the database is initialized and the build completes.
+
+If PowerShell blocks `start.ps1` because it is unsigned and you obtained the ZIP from the trusted project repository, run:
+
+```powershell
+Unblock-File -LiteralPath .\start.ps1
+```
+
+Then retry the launch command.
+
+### Option B - Using IntelliJ IDEA
+
+1. Open the project in IntelliJ IDEA and load the Maven dependencies.
+2. Run `Main.java`.
+3. Enter the MySQL application password when prompted.
+
+### Option C - Using Maven
+
+Open a terminal in the project folder containing `pom.xml` and build the project:
+
+```powershell
 mvn clean package
 ```
 
-Run the generated JAR:
+After the build succeeds, run the generated JAR:
 
-```bash
+```powershell
 java -jar target/cmpe343-ecommerce-1.0.0.jar
 ```
+
+When the application displays `MySQL myuser password:`, enter `1234` for a fresh demo setup. If `myuser` already exists on your MySQL server, use its current password.
 
 ## 9.Demo Accounts
 The application has included three demo accounts:
