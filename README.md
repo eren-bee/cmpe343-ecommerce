@@ -73,7 +73,7 @@ Main database tables:
 |---|---|
 | `users` | User accounts |
 | `seller_profiles` | Seller information |
-| `profile_change` | Profile change records |
+| `profile_changes` | Profile change records |
 | `admin_actions` | Administrative actions |
 | `products` | Product information |
 | `cart_items` | Shopping cart items |
@@ -110,7 +110,7 @@ Option A - Using Intellij IDEA
 5. Enter the database password.
    Option B   Using Powershell
    After database setup, run:
-   .\start.ps1 -Setup
+   .\start.ps1 
    Enter the database application password when prompted.
 
 
