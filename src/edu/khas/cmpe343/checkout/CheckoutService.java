@@ -16,6 +16,7 @@ import java.util.Objects;
 
 /** Calculates and records cash-on-delivery purchases. */
 public final class CheckoutService {
+    private static final BigDecimal MAX_ORDER_AMOUNT = new BigDecimal("999999999999.99");
     private final String dbPassword;
     private final BigDecimal shippingFee;
     private final BigDecimal freeShippingThreshold;
@@ -57,6 +58,33 @@ public final class CheckoutService {
 
         try (Connection connection = DatabaseConnection.open(dbPassword)) {
             return coupons.listAvailable(connection, customerId);
+        }
+    }
+
+    List<Integer> listUnclaimedSpins(int customerId) throws SQLException {
+        requireCustomer(customerId);
+        try (Connection connection = DatabaseConnection.open(dbPassword)) {
+            return coupons.findUnclaimedOrders(connection, customerId);
+        }
+    }
+
+    CouponWheel.Prize claimSpin(int customerId, int orderId) throws SQLException {
+        requireCustomer(customerId);
+        try (Connection connection = DatabaseConnection.open(dbPassword)) {
+            connection.setAutoCommit(false);
+            try {
+                if (!coupons.lockDeliveredOrder(connection, customerId, orderId)
+                        || coupons.hasAward(connection, orderId)) {
+                    throw new IllegalArgumentException("That order does not have an available spin.");
+                }
+                CouponWheel.Prize prize = CouponWheel.draw();
+                coupons.award(connection, customerId, orderId, prize);
+                connection.commit();
+                return prize;
+            } catch (SQLException | RuntimeException error) {
+                rollback(connection, error);
+                throw error;
+            }
         }
     }
 
@@ -123,7 +151,6 @@ public final class CheckoutService {
                 if (couponId != null) {
                     coupons.redeem(connection, couponId, customerId, order.id());
                 }
-                coupons.award(connection, customerId, order.id());
                 carts.clear(connection, customerId, details.items().size());
 
                 connection.commit();
@@ -182,6 +209,10 @@ public final class CheckoutService {
         PriceSummary summary = pricing.calculateCartSummary(
                 lineTotals, shippingFee, freeShippingThreshold, discount);
 
+        if (summary.itemsTotal().compareTo(MAX_ORDER_AMOUNT) > 0
+                || summary.total().compareTo(MAX_ORDER_AMOUNT) > 0) {
+            throw new IllegalArgumentException("The order amount exceeds the limit. Reduce the quantities.");
+        }
         return new CheckoutQuote(items, summary, couponId);
     }
 
@@ -209,6 +240,10 @@ public final class CheckoutService {
     public record CheckoutQuote(List<OrderItem> items, PriceSummary summary, Integer couponId) {
         /**
          * Creates a quote with an immutable snapshot of the priced items.
+         *
+         * @param items exact products and quantities shown at checkout
+         * @param summary prices and totals shown at checkout
+         * @param couponId selected coupon, or null
          */
         public CheckoutQuote {
             items = List.copyOf(items);

@@ -13,9 +13,21 @@ public record Coupon(int id, Type type, BigDecimal value) {
     /** Defines how a coupon reduces the items total. */
     public enum Type {
         /** Deducts a fixed monetary amount. */
-        FIXED,
+        FIXED {
+            @Override
+            BigDecimal discount(BigDecimal value, BigDecimal itemsTotal) {
+                return value;
+            }
+        },
         /** Deducts a percentage of the items total. */
-        PERCENTAGE
+        PERCENTAGE {
+            @Override
+            BigDecimal discount(BigDecimal value, BigDecimal itemsTotal) {
+                return itemsTotal.multiply(value.movePointLeft(2));
+            }
+        };
+
+        abstract BigDecimal discount(BigDecimal value, BigDecimal itemsTotal);
     }
 
     /**
@@ -25,9 +37,6 @@ public record Coupon(int id, Type type, BigDecimal value) {
      * @return the discount amount
      */
     BigDecimal discountOn(BigDecimal itemsTotal) {
-        return switch (type) {
-            case FIXED -> value;
-            case PERCENTAGE -> itemsTotal.multiply(value.movePointLeft(2));
-        };
+        return type.discount(value, itemsTotal);
     }
 }
