@@ -1,5 +1,7 @@
 package edu.khas.cmpe343.product;
 
+import edu.khas.cmpe343.account.InputValidator;
+
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.List;
@@ -81,10 +83,11 @@ public class CatalogService {
      *
      * @param sellerId the seller's user ID
      * @param product the updated product details
+     * @param expectedStock quantity displayed before editing
      * @return true if the product was updated
      * @throws SQLException if the update fails
      */
-    public boolean updateOwnProduct(int sellerId, Product product)
+    public boolean updateOwnProduct(int sellerId, Product product, int expectedStock)
             throws SQLException {
         requirePositiveId(sellerId, "Seller ID");
         validateProduct(product);
@@ -93,7 +96,7 @@ public class CatalogService {
             throw new IllegalArgumentException("Product ID must be positive.");
         }
 
-        return repository.updateOwnProduct(sellerId, product);
+        return repository.updateOwnProduct(sellerId, product, expectedStock);
     }
 
     /**
@@ -115,9 +118,9 @@ public class CatalogService {
         if (product == null) {
             throw new IllegalArgumentException("Product details are required.");
         }
-        if (product.getName() == null || product.getName().trim().isEmpty()) {
-            throw new IllegalArgumentException("Product name cannot be empty.");
-        }
+        InputValidator.productName(product.getName()).ifPresent(error -> {
+            throw new IllegalArgumentException(error);
+        });
         if (product.getCategory() == null
                 || product.getProductCondition() == null) {
             throw new IllegalArgumentException(
@@ -131,6 +134,11 @@ public class CatalogService {
                 || product.getVatPercent().compareTo(BigDecimal.ZERO) < 0
                 || product.getVatPercent().compareTo(new BigDecimal("100")) > 0) {
             throw new IllegalArgumentException("VAT must be between 0 and 100.");
+        }
+        if (product.getUnitPrice().stripTrailingZeros().scale() > 2
+                || product.getVatPercent().stripTrailingZeros().scale() > 2
+                || product.getUnitPrice().compareTo(new BigDecimal("9999999999.99")) > 0) {
+            throw new IllegalArgumentException("Price or VAT is outside the supported format.");
         }
         if (product.getStockQuantity() < 0) {
             throw new IllegalArgumentException("Stock cannot be negative.");

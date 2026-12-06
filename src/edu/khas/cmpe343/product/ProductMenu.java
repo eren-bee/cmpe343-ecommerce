@@ -1,7 +1,12 @@
 package edu.khas.cmpe343.product;
 
+import edu.khas.cmpe343.cart.CartRepository;
+import edu.khas.cmpe343.checkout.CheckoutMenu;
 import edu.khas.cmpe343.ui.ConsoleInput;
+import edu.khas.cmpe343.ui.ConsoleTable;
+import edu.khas.cmpe343.ui.ConsoleTheme;
 
+import java.math.RoundingMode;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Scanner;
@@ -13,6 +18,7 @@ public class ProductMenu {
 
     private final int currentUserId;
     private final CatalogService catalogService;
+    private final CartRepository cart;
     private final RatingService ratingService;
     private final ConsoleInput input;
     private final Scanner scanner;
@@ -27,6 +33,7 @@ public class ProductMenu {
     public ProductMenu(int currentUserId, String dbPassword, Scanner scanner) {
         this.currentUserId = currentUserId;
         this.catalogService = new CatalogService(dbPassword);
+        this.cart = new CartRepository(dbPassword);
         this.ratingService = new RatingService(dbPassword);
         this.scanner = scanner;
         this.input = new ConsoleInput(scanner);
@@ -34,9 +41,12 @@ public class ProductMenu {
 
     /**
      * Displays product browsing and rating options.
+     *
+     * @param checkout the signed-in user's checkout screen
      */
-    public void show() {
+    public void show(CheckoutMenu checkout) {
         while (true) {
+            ConsoleTheme.clearScreen();
             System.out.println("\n=== PRODUCTS ===");
             System.out.println("1. Search and browse products");
             System.out.println("2. Rate a purchased product");
@@ -45,15 +55,19 @@ public class ProductMenu {
 
             if (choice == 0) {
                 return;
-            } else if (choice == 1) {
-                browseProducts();
+            }
+            ConsoleTheme.clearScreen();
+            if (choice == 1) {
+                System.out.println("\n=== SEARCH PRODUCTS ===");
+                browseProducts(checkout);
             } else {
+                System.out.println("\n=== RATE A PURCHASED PRODUCT ===");
                 rateProduct();
             }
         }
     }
 
-    private void browseProducts() {
+    private void browseProducts(CheckoutMenu checkout) {
         System.out.print("Product name (leave blank to show all): ");
         String keyword = scanner.nextLine().trim();
 
@@ -61,11 +75,63 @@ public class ProductMenu {
         ProductRepository.SortDirection direction = readSortDirection();
 
         try {
-            List<Product> products =
-                    catalogService.search(keyword, field, direction);
-            printProducts(products);
+            while (true) {
+                List<Product> products = catalogService.search(keyword, field, direction);
+                ConsoleTheme.clearScreen();
+                System.out.println("\n=== PRODUCT CATALOG ===");
+                printProducts(products);
+                if (products.isEmpty()) {
+                    input.waitForBack();
+                    return;
+                }
+                if (!shopFromResults(products, checkout)) {
+                    return;
+                }
+            }
         } catch (SQLException error) {
             System.out.println("Could not load products: " + error.getMessage());
+            input.waitForBack();
+        }
+    }
+
+    private boolean shopFromResults(List<Product> products, CheckoutMenu checkout) {
+        while (true) {
+            System.out.println("\n1) Add a product to the cart");
+            System.out.println("2) Add a product and go to checkout");
+            System.out.println("0) Back");
+            int action = input.readInt("Choice: ", 0, 2);
+            if (action == 0) {
+                return false;
+            }
+            int productId = input.readInt("Product ID from the table (0 = cancel): ", 0, Integer.MAX_VALUE);
+            if (productId == 0) {
+                continue;
+            }
+            Product product = products.stream().filter(item -> item.getId() == productId)
+                    .findFirst().orElse(null);
+            if (product == null || product.getStockQuantity() == 0) {
+                System.out.println("Choose an in-stock product from the table.");
+                continue;
+            }
+            System.out.println("Selected: " + product.getName());
+            int quantity = input.readInt("Quantity to add (0 = cancel): ", 0, product.getStockQuantity());
+            if (quantity == 0) {
+                continue;
+            }
+            try {
+                cart.add(currentUserId, productId, quantity);
+                System.out.println("Added to your cart.");
+            } catch (IllegalArgumentException error) {
+                System.out.println(error.getMessage());
+                continue;
+            } catch (SQLException error) {
+                System.out.println("Could not update your cart. Please try again.");
+                continue;
+            }
+            if (action == 2) {
+                checkout.showCheckout(currentUserId);
+                return true;
+            }
         }
     }
 
@@ -101,11 +167,33 @@ public class ProductMenu {
 
     /** Prompts for a product and saves the signed-in user's rating. */
     public void rateProduct() {
-        int productId = input.readInt("Product ID: ", 1, Integer.MAX_VALUE);
-        int score = input.readInt("Rating (1-5): ", 1, 5);
-
         try {
-            boolean saved = ratingService.rate(currentUserId, productId, score);
+            List<RatingService.PurchasedProduct> purchased =
+                    ratingService.findPurchasedProducts(currentUserId);
+            if (purchased.isEmpty()) {
+                System.out.println("You have no delivered purchases to rate.");
+                input.waitForBack();
+                return;
+            }
+            ConsoleTable table = new ConsoleTable(new int[]{-6, 32, -12, -12},
+                    "No.", "Purchased product", "Last order", "Your score");
+            for (int i = 0; i < purchased.size(); i++) {
+                RatingService.PurchasedProduct product = purchased.get(i);
+                table.row(i + 1, product.name(), "#" + product.lastOrder(),
+                        product.currentRating() == null ? "Not rated" : product.currentRating() + "/5");
+            }
+            table.end();
+            int choice = input.readInt("Select a purchased product (0 = back): ", 0, purchased.size());
+            if (choice == 0) {
+                return;
+            }
+            RatingService.PurchasedProduct selected = purchased.get(choice - 1);
+            System.out.println("Selected: " + selected.name());
+            int score = input.readInt("Rating (1-5, 0 = cancel): ", 0, 5);
+            if (score == 0) {
+                return;
+            }
+            boolean saved = ratingService.rate(currentUserId, selected.id(), score);
 
             if (saved) {
                 System.out.println("Rating saved.");
@@ -117,6 +205,7 @@ public class ProductMenu {
         } catch (IllegalArgumentException error) {
             System.out.println(error.getMessage());
         }
+        input.waitForBack();
     }
 
     /** Displays the complete product list for the admin menu. */
@@ -128,26 +217,28 @@ public class ProductMenu {
         }
     }
 
-    private void printProducts(List<Product> products) {
+    static void printProducts(List<Product> products) {
         if (products.isEmpty()) {
             System.out.println("No products found.");
             return;
         }
 
         System.out.println("\n--- Products ---");
+        ConsoleTable table = new ConsoleTable(new int[]{-10, 26, 11, -13, -6, -7, 5, -5, 6},
+                "ID", "Product", "Category", "Price (TL)", "VAT %", "Stock", "State", "Score", "Listed");
         for (Product product : products) {
-            System.out.printf(
-                    "ID: %d | %s | %s | Price before VAT: %s | VAT: %s%% | " +
-                    "Stock: %d | Condition: %s | Rating: %s%n",
-                    product.getId(),
-                    product.getName(),
-                    product.getCategory(),
-                    product.getUnitPrice(),
-                    product.getVatPercent(),
-                    product.getStockQuantity(),
-                    product.getProductCondition(),
-                    product.getAverageRating()
-            );
+            String category = switch (product.getCategory()) {
+                case HOME_AND_FURNITURE -> "Home";
+                case STATIONERY_AND_OFFICE -> "Stationery";
+                case ELECTRONICS -> "Electronics";
+            };
+            table.row(product.getId(), product.getName(), category, product.getUnitPrice(),
+                    product.getVatPercent(), product.getStockQuantity(),
+                    product.getProductCondition() == Product.ProductCondition.NEW ? "New" : "Used",
+                    product.getAverageRating().signum() == 0 ? "-"
+                            : product.getAverageRating().setScale(2, RoundingMode.HALF_UP).toPlainString(),
+                    product.isActive() ? "Yes" : "No");
         }
+        table.end();
     }
 }

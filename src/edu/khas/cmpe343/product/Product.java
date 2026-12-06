@@ -9,14 +9,19 @@ public class Product {
 
     /** The categories available in the store. */
     public enum Category {
+        /** Home and furniture products. */
         HOME_AND_FURNITURE,
+        /** Stationery and office products. */
         STATIONERY_AND_OFFICE,
+        /** Electronic products. */
         ELECTRONICS
     }
 
     /** The conditions a product can have. */
     public enum ProductCondition {
+        /** Unused product. */
         NEW,
+        /** Previously used product. */
         SECOND_HAND
     }
 
