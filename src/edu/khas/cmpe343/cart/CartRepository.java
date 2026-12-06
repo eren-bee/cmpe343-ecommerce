@@ -182,7 +182,12 @@ public final class CartRepository {
     }
 
     private int findAvailableStock(Connection connection, int productId) throws SQLException {
-        String sql = "SELECT stock_quantity FROM products WHERE id = ? AND is_active = TRUE";
+        String sql = """
+                SELECT p.stock_quantity FROM products p
+                JOIN users s ON s.id = p.seller_id
+                WHERE p.id = ? AND p.is_active = TRUE
+                  AND s.role = 'SELLER' AND s.seller_status = 'APPROVED'
+                """;
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, productId);
             try (ResultSet result = statement.executeQuery()) {

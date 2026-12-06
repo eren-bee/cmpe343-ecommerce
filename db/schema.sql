@@ -53,6 +53,14 @@ CREATE TABLE IF NOT EXISTS users (
   DEFAULT CHARSET = utf8mb4
 
   COLLATE = utf8mb4_unicode_ci;
+-- Stores seller-specific registration details separately from buyer accounts.
+CREATE TABLE IF NOT EXISTS seller_profiles (
+    user_id INT NOT NULL PRIMARY KEY,
+    store_name VARCHAR(100) NOT NULL,
+    CONSTRAINT fk_seller_profiles_user
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Create the profile change history table
 CREATE TABLE IF NOT EXISTS profile_changes (
 
@@ -64,12 +72,13 @@ CREATE TABLE IF NOT EXISTS profile_changes (
                                                    'USERNAME',
                                                    'NAME',
                                                    'SURNAME',
-                                                   'EMAIL'
+                                                   'EMAIL',
+                                                   'PASSWORD'
                                                    ) NOT NULL,
 
-                                               old_value VARCHAR(100) NULL,
+                                               old_value VARCHAR(255) NULL,
 
-                                               new_value VARCHAR(100) NOT NULL,
+                                               new_value VARCHAR(255) NOT NULL,
 
                                                changed_at TIMESTAMP NOT NULL
                                                                         DEFAULT CURRENT_TIMESTAMP,
@@ -351,7 +360,8 @@ SELECT
     seed.unit_price,
     20.00,
     seed.stock_quantity,
-    'NEW',
+    CASE WHEN seed.name IN ('Beş Raflı Kitaplık', 'Masa Hesap Makinesi', '24 İnç Monitör')
+         THEN 'SECOND_HAND' ELSE 'NEW' END,
     TRUE
 FROM users AS seller
          CROSS JOIN (
@@ -412,6 +422,12 @@ WHERE seller.username = 'sell'
       AND existing_product.name = seed.name
       AND existing_product.category = seed.category
 );
+-- Extend profile history on earlier installations before starting the new code.
+ALTER TABLE profile_changes
+    MODIFY field_name ENUM('USERNAME', 'NAME', 'SURNAME', 'EMAIL', 'PASSWORD') NOT NULL,
+    MODIFY old_value VARCHAR(255) NULL,
+    MODIFY new_value VARCHAR(255) NOT NULL;
+
 -- Run this script as a local MySQL administrator.
 CREATE USER IF NOT EXISTS 'myuser'@'localhost' IDENTIFIED BY '1234';
 

@@ -6,6 +6,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Records ratings from customers who purchased a product.
@@ -21,6 +23,38 @@ public class RatingService {
      */
     public RatingService(String dbPassword) {
         this.dbPassword = dbPassword;
+    }
+
+    List<PurchasedProduct> findPurchasedProducts(int customerId) throws SQLException {
+        if (customerId <= 0) {
+            throw new IllegalArgumentException("A signed-in customer is required.");
+        }
+        String sql = """
+                SELECT p.id, p.name, r.score, MAX(o.id) AS last_order
+                FROM orders o
+                JOIN order_items oi ON oi.order_id = o.id
+                JOIN products p ON p.id = oi.product_id
+                LEFT JOIN ratings r ON r.user_id = o.customer_id AND r.product_id = p.id
+                WHERE o.customer_id = ? AND o.status = 'DELIVERED'
+                GROUP BY p.id, p.name, r.score
+                ORDER BY last_order DESC, p.id
+                """;
+        List<PurchasedProduct> products = new ArrayList<>();
+        try (Connection connection = DatabaseConnection.open(dbPassword);
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, customerId);
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    products.add(new PurchasedProduct(
+                            rows.getInt("id"), rows.getString("name"), rows.getInt("last_order"),
+                            rows.getObject("score", Integer.class)));
+                }
+            }
+        }
+        return products;
+    }
+
+    record PurchasedProduct(int id, String name, int lastOrder, Integer currentRating) {
     }
 
     /**
@@ -79,8 +113,6 @@ public class RatingService {
 
             connection.commit();
             return true;
-        } catch (SQLException exception) {
-            throw exception;
         }
     }
 }

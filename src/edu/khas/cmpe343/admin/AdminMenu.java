@@ -2,6 +2,10 @@ package edu.khas.cmpe343.admin;
 
 import edu.khas.cmpe343.report.ReportMenu;
 
+import edu.khas.cmpe343.ui.ConsoleInput;
+import edu.khas.cmpe343.ui.ConsoleTable;
+import edu.khas.cmpe343.ui.ConsoleTheme;
+
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Scanner;
@@ -15,6 +19,7 @@ public class AdminMenu {
     private final AdminService adminService;
     private final ReportMenu reportMenu;
     private final Scanner scanner;
+    private final ConsoleInput input;
     private final int currentAdminId;
     private final String currentAdminName;
 
@@ -41,6 +46,7 @@ public class AdminMenu {
         this.adminService = new AdminService(dbPassword);
         this.reportMenu = new ReportMenu(dbPassword);
         this.scanner = scanner;
+        this.input = new ConsoleInput(scanner);
         this.currentAdminId = currentAdminId;
         this.currentAdminName = currentAdminName;
     }
@@ -77,7 +83,9 @@ public class AdminMenu {
      */
     public void show() {
         while (true) {
+            ConsoleTheme.clearScreen();
             if (!isStillAdmin()) {
+                input.waitForBack();
                 return;
             }
 
@@ -87,32 +95,31 @@ public class AdminMenu {
             System.out.println("3. Undo My Last Admin Action");
             System.out.println("4. View / Filter Users");
             System.out.println("5. View System Reports");
-            System.out.println("0. Exit");
-            System.out.print("Choice: ");
-
-            String choice = scanner.nextLine().trim();
-
-            if (choice.equals("0")) {
-                System.out.println("Exiting Admin Panel.");
-                break;
-            } else if (choice.equals("1")) {
-                handlePendingSellers();
-            } else if (choice.equals("2")) {
-                handleActionHistory();
-            } else if (choice.equals("3")) {
-                handleUndoLastAction();
-            } else if (choice.equals("4")) {
-                if (!handleViewUsers()) {
-                    return;
-                }
-            } else if (choice.equals("5")) {
-                if (!isStillAdmin()) {
-                    return;
-                }
-                reportMenu.show();
-            } else {
-                System.out.println("Invalid choice. Try again.");
+            System.out.println("0. Back");
+            int choice = input.readInt("Choice: ", 0, 5);
+            if (choice == 0) {
+                return;
             }
+
+            ConsoleTheme.clearScreen();
+            switch (choice) {
+                case 1 -> handlePendingSellers();
+                case 2 -> handleActionHistory();
+                case 3 -> handleUndoLastAction();
+                case 4 -> {
+                    if (!handleViewUsers()) {
+                        input.waitForBack();
+                        return;
+                    }
+                    continue;
+                }
+                case 5 -> {
+                    if (isStillAdmin()) {
+                        reportMenu.show();
+                    }
+                }
+            }
+            input.waitForBack();
         }
     }
 
@@ -125,10 +132,13 @@ public class AdminMenu {
             }
 
             System.out.println("\n--- Pending Seller Applications ---");
-            for (PendingSeller s : pending) {
-                System.out.printf("ID: %d | Username: %s | Name: %s | Status: %s%n",
-                        s.getId(), s.getUsername(), s.getFullName(), s.getSellerStatus());
+            ConsoleTable table = new ConsoleTable(new int[]{-5, 18, 24, 23, 9},
+                    "ID", "Username", "Applicant", "Store", "Status");
+            for (PendingSeller applicant : pending) {
+                table.row(applicant.getId(), applicant.getUsername(), applicant.getFullName(),
+                        applicant.getStoreName(), applicant.getSellerStatus());
             }
+            table.end();
 
             System.out.print("\nEnter User ID to review (or 0 to go back): ");
             int targetId = Integer.parseInt(scanner.nextLine().trim());
@@ -166,17 +176,14 @@ public class AdminMenu {
             }
 
             System.out.println("\n--- Admin Action History ---");
+            ConsoleTable table = new ConsoleTable(new int[]{-5, -5, -6, 15, 10, 10, 6, 19},
+                    "ID", "Admin", "Target", "Action", "Old role", "Old status", "Undone", "Time");
             for (AdminActionLog log : logs) {
-                System.out.printf("Log ID: %d | Admin ID: %d | Target User: %d | Action: %s | Prev: (%s, %s) | Undone: %s | Time: %s%n",
-                        log.getId(),
-                        log.getAdminId(),
-                        log.getTargetUserId(),
-                        log.getActionType(),
-                        log.getPreviousRole(),
-                        log.getPreviousStatus(),
-                        log.isUndone() ? "YES" : "NO",
-                        log.getCreatedAt());
+                table.row(log.getId(), log.getAdminId(), log.getTargetUserId(),
+                        log.getActionType(), log.getPreviousRole(), log.getPreviousStatus(),
+                        log.isUndone() ? "Yes" : "No", log.getCreatedAt());
             }
+            table.end();
         } catch (SQLException e) {
             System.out.println("Database error: " + e.getMessage());
         }
@@ -207,10 +214,10 @@ public class AdminMenu {
                 return;
             }
 
-            boolean undone = adminService.undoLastAction(currentAdminId);
+            boolean undone = adminService.undoLastAction(currentAdminId, lastAction.getId());
             System.out.println(undone
                     ? "Your last admin action was undone successfully."
-                    : "Could not undo the action.");
+                    : "The confirmed action changed. Review the latest action and try again.");
         } catch (IllegalStateException | IllegalArgumentException | SecurityException e) {
             System.out.println("Undo not possible. " + e.getMessage());
         } catch (SQLException e) {
@@ -220,6 +227,7 @@ public class AdminMenu {
 
     private boolean handleViewUsers() {
         while (true) {
+            ConsoleTheme.clearScreen();
             if (!isStillAdmin()) {
                 return false;
             }
@@ -229,46 +237,44 @@ public class AdminMenu {
             System.out.println("2. Filter by Role (CUSTOMER / SELLER / ADMIN)");
             System.out.println("3. Search by Username or Name");
             System.out.println("0. Back");
-            System.out.print("Choice: ");
+            int subChoice = input.readInt("Choice: ", 0, 3);
 
-            String subChoice = scanner.nextLine().trim();
-
-            if (subChoice.equals("0")) {
+            if (subChoice == 0) {
                 return true;
             }
 
+            ConsoleTheme.clearScreen();
             try {
                 List<UserSummary> users;
-                if (subChoice.equals("1")) {
+                if (subChoice == 1) {
                     if (!isStillAdmin()) {
                         return false;
                     }
                     users = adminService.getAllUsers();
-                } else if (subChoice.equals("2")) {
+                } else if (subChoice == 2) {
                     System.out.print("Enter role (CUSTOMER / SELLER / ADMIN): ");
                     String role = scanner.nextLine().trim().toUpperCase();
                     if (!role.equals("CUSTOMER") && !role.equals("SELLER") && !role.equals("ADMIN")) {
                         System.out.println("Invalid role. Please enter CUSTOMER, SELLER, or ADMIN.");
+                        input.waitForBack();
                         continue;
                     }
                     if (!isStillAdmin()) {
                         return false;
                     }
                     users = adminService.getUsersByRole(role);
-                } else if (subChoice.equals("3")) {
+                } else {
                     System.out.print("Enter username or name keyword: ");
                     String keyword = scanner.nextLine().trim();
                     if (keyword.isEmpty()) {
                         System.out.println("Search keyword cannot be empty.");
+                        input.waitForBack();
                         continue;
                     }
                     if (!isStillAdmin()) {
                         return false;
                     }
                     users = adminService.searchUsers(keyword);
-                } else {
-                    System.out.println("Invalid choice. Try again.");
-                    continue;
                 }
 
                 printUserList(users);
@@ -277,6 +283,7 @@ public class AdminMenu {
             } catch (SQLException e) {
                 System.out.println("Database error: " + e.getMessage());
             }
+            input.waitForBack();
         }
     }
 
@@ -287,33 +294,13 @@ public class AdminMenu {
         }
 
         System.out.println("\n--- Matching Users ---");
-        for (UserSummary u : users) {
-            System.out.printf("ID: %d | Username: %s | Name: %s | Role: %s | Seller Status: %s | Created: %s%n",
-                    u.getId(),
-                    u.getUsername(),
-                    u.getFullName(),
-                    u.getRole(),
-                    u.getSellerStatus(),
-                    u.getCreatedAt());
+        ConsoleTable table = new ConsoleTable(new int[]{-5, 16, 20, 10, 10, 19},
+                "ID", "Username", "Name", "Role", "Status", "Created");
+        for (UserSummary user : users) {
+            table.row(user.getId(), user.getUsername(), user.getFullName(),
+                    user.getRole(), user.getSellerStatus(), user.getCreatedAt());
         }
+        table.end();
     }
 
-    /**
-     * Standalone entry point for testing the Administrator panel directly.
-     * The administrator ID is entered at runtime and verified against the database.
-     *
-     * @param args command-line arguments (unused)
-     */
-    public static void main(String[] args) {
-        Scanner scanner = new Scanner(System.in);
-        System.out.print("Enter MySQL password for myuser: ");
-        String password = scanner.nextLine();
-        System.out.print("Enter your administrator user ID: ");
-        try {
-            int adminId = Integer.parseInt(scanner.nextLine().trim());
-            new AdminMenu(adminId, password, scanner).show();
-        } catch (NumberFormatException e) {
-            System.out.println("Please enter a valid numeric ID.");
-        }
-    }
 }

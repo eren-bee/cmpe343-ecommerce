@@ -18,8 +18,11 @@ public class ProductRepository {
 
     /** Fields that can be used to sort catalog results. */
     public enum SortField {
+        /** Sorts using product names. */
         NAME("p.name"),
+        /** Sorts using the price before VAT. */
         PRICE("p.unit_price"),
+        /** Sorts using the average rating. */
         RATING("average_rating");
 
         private final String sqlColumn;
@@ -31,7 +34,9 @@ public class ProductRepository {
 
     /** Sort order for catalog results. */
     public enum SortDirection {
+        /** Shows lower values first. */
         ASCENDING("ASC"),
+        /** Shows higher values first. */
         DESCENDING("DESC");
 
         private final String sqlOrder;
@@ -50,6 +55,9 @@ public class ProductRepository {
     private static final String PRODUCT_GROUP_BY =
             " GROUP BY p.id, p.seller_id, p.name, p.category, p.unit_price, " +
             "p.vat_percent, p.stock_quantity, p.product_condition, p.is_active ";
+
+    private static final String APPROVED_SELLER =
+            "s.role = 'SELLER' AND s.seller_status = 'APPROVED'";
 
     private final String dbPassword;
 
@@ -76,11 +84,13 @@ public class ProductRepository {
         String searchText = name == null ? "" : name.trim();
 
         String whereClause =
-                "WHERE p.is_active = TRUE AND p.name LIKE ? ";
+                "JOIN users s ON s.id = p.seller_id WHERE p.is_active = TRUE AND "
+                        + APPROVED_SELLER + " AND p.name LIKE ? ESCAPE '!' ";
 
-        String orderBy = field.sqlColumn + " " + direction.sqlOrder;
+        String orderBy = field.sqlColumn + " " + direction.sqlOrder + ", p.id";
 
-        return queryProducts(whereClause, "%" + searchText + "%", orderBy);
+        String literal = searchText.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return queryProducts(whereClause, "%" + literal + "%", orderBy);
     }
 
     /**
@@ -119,21 +129,24 @@ public class ProductRepository {
                 "INSERT INTO products " +
                 "(seller_id, name, category, unit_price, vat_percent, " +
                 "stock_quantity, product_condition, is_active) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, TRUE)";
+                "SELECT s.id, ?, ?, ?, ?, ?, ?, TRUE FROM users s WHERE s.id = ? AND "
+                        + APPROVED_SELLER;
 
         try (Connection connection = DatabaseConnection.open(dbPassword);
              PreparedStatement statement = connection.prepareStatement(
                      sql, Statement.RETURN_GENERATED_KEYS)) {
 
-            statement.setInt(1, sellerId);
-            statement.setString(2, product.getName());
-            statement.setString(3, product.getCategory().name());
-            statement.setBigDecimal(4, product.getUnitPrice());
-            statement.setBigDecimal(5, product.getVatPercent());
-            statement.setInt(6, product.getStockQuantity());
-            statement.setString(7, product.getProductCondition().name());
+            statement.setString(1, product.getName());
+            statement.setString(2, product.getCategory().name());
+            statement.setBigDecimal(3, product.getUnitPrice());
+            statement.setBigDecimal(4, product.getVatPercent());
+            statement.setInt(5, product.getStockQuantity());
+            statement.setString(6, product.getProductCondition().name());
+            statement.setInt(7, sellerId);
 
-            statement.executeUpdate();
+            if (statement.executeUpdate() != 1) {
+                throw new IllegalArgumentException("An approved seller account is required.");
+            }
 
             try (ResultSet keys = statement.getGeneratedKeys()) {
                 if (keys.next()) {
@@ -150,15 +163,18 @@ public class ProductRepository {
      *
      * @param sellerId the seller's user ID from the session
      * @param product the updated product details
+     * @param expectedStock quantity displayed before editing
      * @return true if a row was updated
      * @throws SQLException if the update fails
      */
-    public boolean updateOwnProduct(int sellerId, Product product)
+    public boolean updateOwnProduct(int sellerId, Product product, int expectedStock)
             throws SQLException {
         String sql =
-                "UPDATE products SET name = ?, category = ?, unit_price = ?, " +
-                "vat_percent = ?, stock_quantity = ?, product_condition = ? " +
-                "WHERE id = ? AND seller_id = ?";
+                "UPDATE products p JOIN users s ON s.id = p.seller_id " +
+                "SET p.name = ?, p.category = ?, p.unit_price = ?, " +
+                "p.vat_percent = ?, p.stock_quantity = ?, p.product_condition = ? " +
+                "WHERE p.id = ? AND p.seller_id = ? AND p.is_active = TRUE " +
+                "AND p.stock_quantity = ? AND " + APPROVED_SELLER;
 
         try (Connection connection = DatabaseConnection.open(dbPassword);
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -171,6 +187,7 @@ public class ProductRepository {
             statement.setString(6, product.getProductCondition().name());
             statement.setInt(7, product.getId());
             statement.setInt(8, sellerId);
+            statement.setInt(9, expectedStock);
 
             return statement.executeUpdate() == 1;
         }
@@ -187,8 +204,8 @@ public class ProductRepository {
     public boolean deactivateOwnProduct(int sellerId, int productId)
             throws SQLException {
         String sql =
-                "UPDATE products SET is_active = FALSE " +
-                "WHERE id = ? AND seller_id = ?";
+                "UPDATE products p JOIN users s ON s.id = p.seller_id SET p.is_active = FALSE " +
+                "WHERE p.id = ? AND p.seller_id = ? AND p.is_active = TRUE AND " + APPROVED_SELLER;
 
         try (Connection connection = DatabaseConnection.open(dbPassword);
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -211,9 +228,10 @@ public class ProductRepository {
     public Optional<Product> findForUpdate(Connection tx, int productId)
             throws SQLException {
         String sql =
-                "SELECT id, seller_id, name, category, unit_price, vat_percent, " +
-                "stock_quantity, product_condition, is_active, 0.00 AS average_rating " +
-                "FROM products WHERE id = ? FOR UPDATE";
+                "SELECT p.id, p.seller_id, p.name, p.category, p.unit_price, p.vat_percent, " +
+                "p.stock_quantity, p.product_condition, p.is_active, 0.00 AS average_rating " +
+                "FROM products p JOIN users s ON s.id = p.seller_id WHERE p.id = ? AND "
+                        + APPROVED_SELLER + " FOR UPDATE";
 
         try (PreparedStatement statement = tx.prepareStatement(sql)) {
             statement.setInt(1, productId);

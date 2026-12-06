@@ -17,6 +17,7 @@ import edu.khas.cmpe343.history.HistoryMenu;
 import edu.khas.cmpe343.product.ProductMenu;
 import edu.khas.cmpe343.product.SellerProductMenu;
 import edu.khas.cmpe343.report.ReportMenu;
+import edu.khas.cmpe343.ui.ConsoleTheme;
 import edu.khas.cmpe343.report.SellerStatisticsMenu;
 
 import java.math.BigDecimal;
@@ -95,8 +96,8 @@ public class RoleMenu {
      * Displays the role menu until the user logs out.
      */
     public void show() {
-
         while (true) {
+            ConsoleTheme.clearScreen();
 
             if (!refresh()) {
 
@@ -140,11 +141,12 @@ public class RoleMenu {
 
             try {
 
+                ConsoleTheme.clearScreen();
                 items.get(choice - 1).action().run();
 
             } catch (DataAccessException exception) {
-
                 prompt.error(exception.getMessage());
+                prompt.waitForBack();
             }
         }
     }
@@ -211,7 +213,7 @@ public class RoleMenu {
                         session.id(),
                         dbPassword,
                         prompt.scanner()
-                ).show()
+                ).show(checkoutMenu)
         ));
 
         items.add(new MenuItem(
@@ -225,22 +227,21 @@ public class RoleMenu {
         ));
 
         items.add(new MenuItem(
-                "My Coupons",
+                "My Coupons & Wheel",
                 () -> checkoutMenu.showCoupons(session.id())
         ));
 
         items.add(new MenuItem(
                 "Rate a Purchased Product",
-                () -> new ProductMenu(
-                        session.id(),
-                        dbPassword,
-                        prompt.scanner()
-                ).rateProduct()
+                () -> {
+                    prompt.header("RATE A PURCHASED PRODUCT", session);
+                    new ProductMenu(session.id(), dbPassword, prompt.scanner()).rateProduct();
+                }
         ));
 
         items.add(new MenuItem(
                 "My Purchase History",
-                () -> historyMenu.showPurchaseHistory(session.id())
+                () -> showPage(() -> historyMenu.showPurchaseHistory(session.id()))
         ));
 
         switch (session.role()) {
@@ -249,7 +250,7 @@ public class RoleMenu {
 
                 items.add(new MenuItem(
                         "Seller Application",
-                        this::sellerApplication
+                        () -> showPage(this::sellerApplication)
                 ));
             }
 
@@ -266,12 +267,12 @@ public class RoleMenu {
 
                 items.add(new MenuItem(
                         "My Sales History",
-                        this::openSalesHistory
+                        () -> showPage(this::openSalesHistory)
                 ));
 
                 items.add(new MenuItem(
                         "My Seller Statistics",
-                        this::openSellerStatistics
+                        () -> showPage(this::openSellerStatistics)
                 ));
             }
 
@@ -284,12 +285,12 @@ public class RoleMenu {
 
                 items.add(new MenuItem(
                         "System Reports",
-                        this::openReports
+                        () -> showPage(this::openReports)
                 ));
 
                 items.add(new MenuItem(
                         "View All Products",
-                        this::openAdminProducts
+                        () -> showPage("PRODUCT LIST", this::openAdminProducts)
                 ));
             }
         }
@@ -300,6 +301,16 @@ public class RoleMenu {
         ));
 
         return items;
+    }
+
+    private void showPage(String title, Runnable content) {
+        prompt.header(title, session);
+        showPage(content);
+    }
+
+    private void showPage(Runnable content) {
+        content.run();
+        prompt.waitForBack();
     }
 
     /**

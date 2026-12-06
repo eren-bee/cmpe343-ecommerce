@@ -42,4 +42,9 @@ public class ConsoleInput {
             System.out.printf("Enter a number between %d and %d.%n", min, max);
         }
     }
+
+    /** Keeps the current page visible until the user chooses Back. */
+    public void waitForBack() {
+        readInt("\n0) Back: ", 0, 0);
+    }
 }

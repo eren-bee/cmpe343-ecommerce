@@ -8,7 +8,6 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.ThreadLocalRandom;
 
 /** Reads, redeems and issues checkout coupons. */
 final class CouponRepository {
@@ -76,14 +75,53 @@ final class CouponRepository {
         }
     }
 
-    /** Issues one fixed or percentage coupon for a completed order. */
-    void award(Connection connection, int customerId, int orderId) throws SQLException {
-        Coupon.Type type = ThreadLocalRandom.current().nextBoolean()
-                ? Coupon.Type.FIXED : Coupon.Type.PERCENTAGE;
+    List<Integer> findUnclaimedOrders(Connection connection, int customerId) throws SQLException {
+        String sql = """
+                SELECT o.id FROM orders o
+                LEFT JOIN coupons c ON c.earned_order_id = o.id
+                WHERE o.customer_id = ? AND o.status = 'DELIVERED' AND c.id IS NULL
+                ORDER BY o.id DESC
+                """;
+        List<Integer> orderIds = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, customerId);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    orderIds.add(result.getInt("id"));
+                }
+            }
+        }
+        return orderIds;
+    }
 
-        BigDecimal value = type == Coupon.Type.FIXED
-                ? BigDecimal.valueOf(25) : BigDecimal.TEN;
+    boolean lockDeliveredOrder(Connection connection, int customerId, int orderId) throws SQLException {
+        String sql = """
+                SELECT id FROM orders
+                WHERE id = ? AND customer_id = ? AND status = 'DELIVERED' FOR UPDATE
+                """;
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, orderId);
+            statement.setInt(2, customerId);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next();
+            }
+        }
+    }
 
+    boolean hasAward(Connection connection, int orderId) throws SQLException {
+        // The caller locks the order before reading or creating its coupon.
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT 1 FROM coupons WHERE earned_order_id = ?")) {
+            statement.setInt(1, orderId);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next();
+            }
+        }
+    }
+
+    /** Issues the wheel prize for a completed order. */
+    void award(Connection connection, int customerId, int orderId, CouponWheel.Prize prize)
+            throws SQLException {
         String sql = """
                 INSERT INTO coupons (customer_id, earned_order_id, discount_type, discount_value)
                 VALUES (?, ?, ?, ?)
@@ -92,8 +130,8 @@ final class CouponRepository {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, customerId);
             statement.setInt(2, orderId);
-            statement.setString(3, type.name());
-            statement.setBigDecimal(4, value);
+            statement.setString(3, prize.type().name());
+            statement.setBigDecimal(4, prize.value());
             statement.executeUpdate();
         }
     }

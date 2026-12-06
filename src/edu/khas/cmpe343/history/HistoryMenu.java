@@ -1,6 +1,8 @@
 
 package edu.khas.cmpe343.history;
 
+import edu.khas.cmpe343.ui.ConsoleTable;
+
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.ZoneId;
@@ -22,9 +24,6 @@ public final class HistoryMenu {
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
                     .withZone(ZoneId.systemDefault());
-
-    private static final String ITEM_FORMAT =
-            "  %-28s x%-4d %10s TL  VAT %6s%%  = %11s TL%n";
 
     /**
      * Creates a history menu connected to the database.
@@ -67,17 +66,14 @@ public final class HistoryMenu {
                 System.out.printf("%nOrder #%d | %s%n",
                         first.orderId(),
                         DATE_FORMAT.format(first.createdAt()));
-                System.out.println("-----------------------------------------");
-
+                ConsoleTable table = new ConsoleTable(new int[]{30, -8, -13, -7, -16},
+                        "Product", "Quantity", "Unit (TL)", "VAT %", "Line total (TL)");
                 for (HistoryRepository.PurchaseHistoryEntry line : lines) {
-                    System.out.printf(ITEM_FORMAT,
-                            shorten(line.productName()),
-                            line.quantity(),
-                            line.unitPrice(),
-                            line.vatPercent(),
-                            line.lineTotal());
+                    table.row(line.productName(), line.quantity(), line.unitPrice(),
+                            line.vatPercent(), line.lineTotal());
                 }
 
+                table.end();
                 System.out.printf("Items Total      : %s TL%n", first.itemsTotal());
                 System.out.printf("Shipping Fee     : %s TL%n", first.shippingFee());
                 System.out.printf("Discount         : -%s TL%n", first.discount());
@@ -132,20 +128,17 @@ public final class HistoryMenu {
                         first.orderId(),
                         DATE_FORMAT.format(first.createdAt()),
                         first.customerName());
-                System.out.println("--------------------------------------");
-
+                ConsoleTable table = new ConsoleTable(new int[]{30, -8, -13, -7, -16},
+                        "Product", "Quantity", "Unit (TL)", "VAT %", "Line total (TL)");
                 for (HistoryRepository.SalesHistoryEntry line : lines) {
-                    System.out.printf(ITEM_FORMAT,
-                            shorten(line.productName()),
-                            line.quantity(),
-                            line.unitPrice(),
-                            line.vatPercent(),
-                            line.lineTotal());
+                    table.row(line.productName(), line.quantity(), line.unitPrice(),
+                            line.vatPercent(), line.lineTotal());
 
                     orderSales = orderSales.add(line.lineTotal());
                     totalUnits += line.quantity();
                 }
 
+                table.end();
                 System.out.printf("Your Sales In Order : %s TL%n", orderSales);
                 System.out.println("--------------------------------------");
 
@@ -159,15 +152,5 @@ public final class HistoryMenu {
             System.out.println(
                     "Sales history could not be loaded. Please try again.");
         }
-    }
-
-    /**
-     * Shortens long product names so that table columns stay aligned.
-     *
-     * @param name the product name
-     * @return the name, truncated to 28 characters if necessary
-     */
-    private static String shorten(String name) {
-        return name.length() <= 28 ? name : name.substring(0, 25) + "...";
     }
 }

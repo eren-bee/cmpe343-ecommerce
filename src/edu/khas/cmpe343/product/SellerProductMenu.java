@@ -1,6 +1,8 @@
 package edu.khas.cmpe343.product;
 
+import edu.khas.cmpe343.account.InputValidator;
 import edu.khas.cmpe343.ui.ConsoleInput;
+import edu.khas.cmpe343.ui.ConsoleTheme;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
@@ -36,6 +38,7 @@ public class SellerProductMenu {
      */
     public void show() {
         while (true) {
+            ConsoleTheme.clearScreen();
             System.out.println("\n=== MY PRODUCTS ===");
             System.out.println("1. List my products");
             System.out.println("2. Add a product");
@@ -45,22 +48,17 @@ public class SellerProductMenu {
 
             int choice = input.readInt("Choice: ", 0, 4);
 
-            switch (choice) {
-                case 1:
-                    listProducts();
-                    break;
-                case 2:
-                    addProduct();
-                    break;
-                case 3:
-                    updateProduct();
-                    break;
-                case 4:
-                    deactivateProduct();
-                    break;
-                default:
-                    return;
+            if (choice == 0) {
+                return;
             }
+            ConsoleTheme.clearScreen();
+            switch (choice) {
+                case 1 -> listProducts();
+                case 2 -> addProduct();
+                case 3 -> updateProduct();
+                case 4 -> deactivateProduct();
+            }
+            input.waitForBack();
         }
     }
 
@@ -74,9 +72,7 @@ public class SellerProductMenu {
                 return;
             }
 
-            for (Product product : products) {
-                printProduct(product);
-            }
+            ProductMenu.printProducts(products);
         } catch (SQLException error) {
             System.out.println("Could not load your products: "
                     + error.getMessage());
@@ -96,18 +92,28 @@ public class SellerProductMenu {
     }
 
     private void updateProduct() {
-        listProducts();
-        int productId = input.readInt("Product ID to update: ", 1,
-                Integer.MAX_VALUE);
-        Product updatedProduct = readProductDetails(productId);
-
         try {
-            boolean updated =
-                    catalogService.updateOwnProduct(sellerId, updatedProduct);
+            List<Product> products = catalogService.listSellerProducts(sellerId)
+                    .stream().filter(Product::isActive).toList();
+            if (products.isEmpty()) {
+                System.out.println("You have no active products to update.");
+                return;
+            }
+            ProductMenu.printProducts(products);
+            int productId = input.readInt("Product ID to update (0 = back): ", 0, Integer.MAX_VALUE);
+            if (productId == 0) {
+                return;
+            }
+            Product original = products.stream().filter(product -> product.getId() == productId)
+                    .findFirst().orElseThrow(() -> new IllegalArgumentException(
+                            "Choose one of your active products."));
+            Product updatedProduct = readProductDetails(productId);
+            boolean updated = catalogService.updateOwnProduct(
+                    sellerId, updatedProduct, original.getStockQuantity());
 
             System.out.println(updated
                     ? "Product updated."
-                    : "Product not found or it does not belong to you.");
+                    : "The product, stock, or seller approval changed. Reload and try again.");
         } catch (SQLException | IllegalArgumentException error) {
             System.out.println("Could not update the product: "
                     + error.getMessage());
@@ -141,7 +147,7 @@ public class SellerProductMenu {
     }
 
     private Product readProductDetails(int productId) {
-        String name = readRequiredText("Product name: ");
+        String name = readProductName();
         Product.Category category = readCategory();
         BigDecimal price = readDecimal(
                 "Price before VAT: ", BigDecimal.ZERO,
@@ -165,16 +171,17 @@ public class SellerProductMenu {
         );
     }
 
-    private String readRequiredText(String prompt) {
+    private String readProductName() {
         while (true) {
-            System.out.print(prompt);
+            System.out.print("Product name: ");
             String value = scanner.nextLine().trim();
 
-            if (!value.isEmpty()) {
+            var error = InputValidator.productName(value);
+            if (error.isEmpty()) {
                 return value;
             }
 
-            System.out.println("This field cannot be empty.");
+            System.out.println(error.get());
         }
     }
 
@@ -217,28 +224,16 @@ public class SellerProductMenu {
             try {
                 BigDecimal number = new BigDecimal(value);
                 if (number.compareTo(min) >= 0
-                        && number.compareTo(max) <= 0) {
+                        && number.compareTo(max) <= 0
+                        && number.stripTrailingZeros().scale() <= 2) {
                     return number;
                 }
             } catch (NumberFormatException ignored) {
                 // The message below asks for a new value.
             }
 
-            System.out.println("Enter a valid number within the allowed range.");
+            System.out.printf("Enter a number from %s to %s with at most two decimal places.%n",
+                    min, max);
         }
-    }
-
-    private void printProduct(Product product) {
-        System.out.printf(
-                "ID: %d | %s | %s | Price before VAT: %s | Stock: %d | " +
-                "Condition: %s | Active: %s%n",
-                product.getId(),
-                product.getName(),
-                product.getCategory(),
-                product.getUnitPrice(),
-                product.getStockQuantity(),
-                product.getProductCondition(),
-                product.isActive()
-        );
     }
 }
